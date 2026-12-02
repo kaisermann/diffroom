@@ -212,6 +212,9 @@ export interface Thread {
   changes?: RequestedChange[];
 }
 
+/** A reviewer comment held for the final review, with its original anchor. */
+export type PendingReviewComment = { id: number; anchor: Anchor; text: string; threadId?: number };
+
 /** One change a thread asks for, as an instruction to the agent that makes it. */
 export interface RequestedChange {
   /** Its number in the thread, from 1; it is how an answer rewords it or takes it back. */
@@ -233,6 +236,8 @@ export interface ThreadsState {
   /** The round these threads are of. Thread and message ids are a round's own: every round counts them from 1. */
   round: string;
   threads: Thread[];
+  /** Reviewer comments that have not been sent to the agent. */
+  pending?: PendingReviewComment[];
   /** Somebody answers comments: the streaming answerer runs, or the agent has called `mex wait` recently. */
   agentConnected: boolean;
   /** What the agent that runs the review is doing. */
@@ -275,7 +280,7 @@ export type InRound<T> = T & { round: string };
 /** Events queued for the review agent within a round. */
 export type AgentEvent =
   | { type: "comment"; id: number; anchor: Anchor; text: string; history: Array<{ author: Message["author"]; text: string }>; /** `Thread.changes` as noted so far. */ changes?: RequestedChange[] }
-  | { type: "finished"; note?: string; /** Every change the threads ask for, to tell which ones the note leaves out. */ changes?: Array<{ thread: number; text: string }> }
+  | { type: "finished"; note?: string; /** Every change the threads ask for, to tell which ones the note leaves out. */ changes?: Array<{ thread: number; text: string }>; review?: { round: string; comments: PendingReviewComment[] } }
   | { type: "timeout" };
 
 export type CommentEvent = Extract<AgentEvent, { type: "comment" }>;

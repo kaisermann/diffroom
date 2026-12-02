@@ -1,6 +1,6 @@
 import { existsSync, readFileSync } from "node:fs";
 import path from "node:path";
-import type { RequestedChange, Thread } from "./types.ts";
+import type { PendingReviewComment, RequestedChange, Thread } from "./types.ts";
 import { anchorQuote, describeAnchor } from "./anchor.ts";
 
 export { describeAnchor };
@@ -13,6 +13,8 @@ export interface ThreadsFile {
   threads: Thread[];
   /** The reviewer's final note, left when finishing the review. */
   note?: string;
+  pending?: PendingReviewComment[];
+  submitted?: PendingReviewComment[];
 }
 
 export function readThreadsFile(roundDir: string): ThreadsFile {
@@ -90,15 +92,26 @@ export function parseThreadRef(text: string): { round: string; id: number } | nu
  * `previous.md` and `mex threads`. The note is the list of changes to make,
  * so the reader is told what a thread's requested change is worth without it.
  */
-export function formatThreads(round: string, threads: Thread[], note?: string): string {
+export function formatThreads(round: string, threads: Thread[], note?: string, submitted?: PendingReviewComment[]): string {
   const ask = "tell the reviewer which ones those are and make none of them unless they confirm";
   const rule = !threads.some((t) => t.changes?.length)
     ? ""
     : note
       ? `\n_The final review note is the list of changes to make. A **requested change** of a thread below that the note does not cover, in whatever words, was taken out of the note by the reviewer: ${ask}._\n`
       : `_No final review note is saved for this round, so the reviewer has not confirmed the **requested changes** of the threads below: ${ask}._\n\n`;
-  const final = note ? `### Final review note\n\n${note}\n${rule}` : rule;
-  if (threads.length === 0) return final ? `${final}\nNo comments were left on the code or the text.\n` : "No comments were left.\n";
+  const batch = submitted?.length
+    ? `### Submitted review comments (round ${round})\n\n${submitted.map((comment) => {
+        const reply = comment.threadId ? ` · reply to ${round}/${comment.threadId}` : "";
+        const quoted = anchorQuote(comment.anchor);
+        const quote = quoted ? `> ${quoted.replace(/\n/g, "\n> ")}\n\n` : "";
+        return `**${describeAnchor(comment.anchor)}${reply}**\n\n${quote}${comment.text}`;
+      }).join("\n\n")}\n`
+    : "";
+  const final = (note ? `### Final review note\n\n${note}\n${rule}` : rule) + batch;
+  if (threads.length === 0) {
+    if (batch) return final;
+    return final ? `${final}\nNo comments were left on the code or the text.\n` : "No comments were left.\n";
+  }
   const list = threads
     .map((t) => {
       const head = `### Thread ${round}/${t.id} · ${describeAnchor(t.anchor)}`;
@@ -110,5 +123,5 @@ export function formatThreads(round: string, threads: Thread[], note?: string): 
       return `${head}\n${quote}\n${messages}${open}${changes}\n`;
     })
     .join("\n");
-  return note ? `${final}\n${list}` : `${final}${list}`;
+  return note || batch ? `${final}\n${list}` : `${final}${list}`;
 }

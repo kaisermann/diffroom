@@ -4,6 +4,7 @@ import { mkdtemp } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { Comments } from "./comments.ts";
+import { readThreadsFile } from "../core/threads.ts";
 
 const anchor = { kind: "line", file: "a.txt", side: "new", line: 1 } as const;
 
@@ -39,6 +40,24 @@ test("finishing without a note sends a plain finished event", async () => {
   const comments = new Comments(await mkdtemp(path.join(tmpdir(), "mex-")));
   comments.finish("   ");
   assert.deepEqual(await comments.wait(1_000), { type: "finished" });
+});
+
+test("saved pending comments survive restart and bypass the streaming answerer", async () => {
+  const dir = await mkdtemp(path.join(tmpdir(), "mex-"));
+  const original = new Comments(dir);
+  const first = original.addPending("keep this", { anchor });
+  const other = original.addPending("remove this", { anchor });
+  const restarted = new Comments(dir);
+  assert.deepEqual(restarted.state().pending, [first, other]);
+  const streamed: string[] = [];
+  restarted.answerWith((event) => streamed.push(event.text));
+  restarted.editPending(other.id, null);
+  restarted.finish();
+  assert.deepEqual(streamed, []);
+  assert.deepEqual(await restarted.wait(20), { type: "finished", review: { round: path.basename(dir), comments: [first] } });
+  const saved = readThreadsFile(dir);
+  assert.equal(saved.pending, undefined);
+  assert.deepEqual(saved.submitted, [first]);
 });
 
 test("with an answerer, comments go to it and the agent still gets the finish", async () => {

@@ -340,8 +340,8 @@ function useFileComments(file: () => string, wholeChange: () => boolean) {
     composing,
     compose: () => setComposing(true),
     cancel: () => setComposing(false),
-    start: async (text: string) => {
-      await comments.start({ kind: "file", file: file(), comparison: comparison() }, text, pending());
+    start: async (text: string, reviewPending?: boolean) => {
+      await comments.start({ kind: "file", file: file(), comparison: comparison() }, text, pending(), reviewPending);
       setComposing(false);
       setPending(comments.newConversation());
     },
@@ -529,8 +529,8 @@ function useLineComments(file: () => DiffFile, lines: () => DiffLine[], wholeCha
     draft,
     setDraft,
     cancel,
-    start: async (text: string) => {
-      await comments.start(selectionAnchor(), text, pending());
+    start: async (text: string, reviewPending?: boolean) => {
+      await comments.start(selectionAnchor(), text, pending(), reviewPending);
       cancel();
       setPending(comments.newConversation());
     },

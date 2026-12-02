@@ -18,7 +18,7 @@ export interface FirstComment {
   /** Keep a draft alive when the box is re-created elsewhere (a line range being extended). */
   initialText?: string;
   onTextChange?: (text: string) => void;
-  start: (text: string) => Promise<void>;
+  start: (text: string, pending?: boolean) => Promise<void>;
   cancel: () => void;
 }
 
@@ -115,7 +115,7 @@ export function CommentThread(props: { thread: Thread | undefined; first?: First
           onTextChange={(text) => {
             if (!props.thread) props.first?.onTextChange?.(text);
           }}
-          onSubmit={(text) => (props.thread ? comments.reply(props.thread.id, text) : props.first!.start(text))}
+          onSubmit={(text, pending) => (props.thread ? comments.reply(props.thread.id, text, pending) : props.first!.start(text, pending))}
           onCancel={() => props.first?.cancel()}
         />
       </Show>
@@ -139,7 +139,7 @@ function CommentComposer(props: {
   insert?: { text: string };
   initialText?: string;
   onTextChange?: (text: string) => void;
-  onSubmit: (text: string) => Promise<void>;
+  onSubmit: (text: string, pending?: boolean) => Promise<void>;
   onCancel?: () => void;
 }) {
   const [text, setTextSignal] = createSignal(props.initialText ?? "");
@@ -149,6 +149,7 @@ function CommentComposer(props: {
     props.onTextChange?.(next);
   };
   const [busy, setBusy] = createSignal(false);
+  const [error, setError] = createSignal<string>();
   const [focused, setFocused] = createSignal(false);
   let textarea: HTMLTextAreaElement | undefined;
   createEffect(() => {
@@ -158,14 +159,17 @@ function CommentComposer(props: {
     setTimeout(() => textarea && focusEnd(textarea));
   });
 
-  const submit = async () => {
+  const submit = async (pending = false) => {
     const value = text().trim();
-    if (!value || busy() || props.disabled) return;
+    if (!value || busy() || (!pending && props.disabled)) return;
     setBusy(true);
+    setError(undefined);
     try {
-      await props.onSubmit(value);
+      await props.onSubmit(value, pending);
       setText("");
       if (props.reply) textarea?.focus({ preventScroll: true }); // the click on Comment took the focus
+    } catch (error) {
+      setError(error instanceof Error ? error.message : String(error));
     } finally {
       setBusy(false);
     }
@@ -200,14 +204,18 @@ function CommentComposer(props: {
         onBlur={() => setFocused(false)}
         rows={props.reply && !focused() && !text() ? 1 : 3}
       />
+      <Show when={error()}>{(message) => <p role="alert" class="error">{message()}</p>}</Show>
       <div class="composer-actions">
         <Show when={!props.reply}>
           <button type="button" class="button" onClick={cancel}>
             Cancel
           </button>
         </Show>
+        <button type="button" class="button" disabled={busy() || !text().trim()} onClick={() => void submit(true)}>
+          Add to review
+        </button>
         <button type="submit" class="button primary" disabled={busy() || props.disabled || !text().trim()}>
-          Comment
+          Send comment now
         </button>
       </div>
     </form>
