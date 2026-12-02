@@ -24,7 +24,14 @@ export type Quoting = TextAnchor | DecisionAnchor;
 type Subject = Omit<TextAnchor, "quote"> | Omit<DecisionAnchor, "quote">;
 
 /** What a selection is about: a new thread on the text of an aspect or a decision, or a reply in an open thread. */
-type Target = { kind: "new"; subject: Subject } | { kind: "reply"; threadId: number };
+type Target = { kind: "new"; subject: Subject } | { kind: "reply"; threadId: number } | CodeSelection;
+
+/** Actions on selected code, supplied by the diff table that owns the line range. */
+export type CodeSelection = {
+  kind: "code";
+  comment: () => void;
+  explain: (text: string) => Promise<void>;
+};
 
 const EXPLAIN = "Explain this, or tell me more about it.";
 const REPHRASE = "Say this again in different words: it is not clear what it means.";
@@ -40,10 +47,12 @@ const REPHRASE = "Say this again in different words: it is not clear what it mea
  * selects text in `root` can end anywhere, e.g. left of the column or on the
  * heading above it when selecting from the end back to the start.
  */
-export function useSelectionPopover(root: () => HTMLElement | undefined) {
+export function useSelectionPopover(root: () => HTMLElement | undefined, codeSelection?: (first: Text, last: Text) => CodeSelection | undefined) {
   const comments = useComments();
   const [popover, setPopover] = createSignal<{ target: Target; quote: string; x: number; y: number } | null>(null);
   const [quoting, setQuoting] = createSignal<Quoting | null>(null);
+  const [error, setError] = createSignal<string>();
+  const [asking, setAsking] = createSignal(false);
 
   const onMouseUp = () => {
     setTimeout(() => {
@@ -55,9 +64,10 @@ export function useSelectionPopover(root: () => HTMLElement | undefined) {
       if (!range || !text) return setPopover(null);
       const ends = selectedTextEnds(range);
       if (!ends) return setPopover(null);
-      const target = selectionTarget(...ends);
+      const target = codeSelection?.(...ends) ?? selectionTarget(...ends);
       if (!target || comments.readOnly()) return setPopover(null);
       const rect = range.getBoundingClientRect();
+      setError(undefined);
       setPopover({ target, quote: text.slice(0, 500), x: rect.left + rect.width / 2 + window.scrollX, y: rect.top + window.scrollY });
     });
   };
@@ -70,11 +80,27 @@ export function useSelectionPopover(root: () => HTMLElement | undefined) {
   const comment = () => {
     const { target, quote } = popover()!;
     if (target.kind === "new") setQuoting({ ...target.subject, quote });
-    else quoteInReply(target.threadId, quote);
+    else if (target.kind === "reply") quoteInReply(target.threadId, quote);
+    else target.comment();
     close();
   };
-  const ask = (request: string) => {
-    const { target, quote } = popover()!;
+  const ask = async (request: string) => {
+    const current = popover()!;
+    const { target, quote } = current;
+    if (target.kind === "code") {
+      if (asking()) return;
+      setAsking(true);
+      setError(undefined);
+      try {
+        await target.explain(request);
+        if (popover() === current) close();
+      } catch (err) {
+        if (popover() === current) setError(String(err));
+      } finally {
+        setAsking(false);
+      }
+      return;
+    }
     close();
     if (target.kind === "new") void comments.start({ ...target.subject, quote }, request);
     else void comments.reply(target.threadId, `> ${quote}\n\n${request}`);
@@ -85,13 +111,16 @@ export function useSelectionPopover(root: () => HTMLElement | undefined) {
       {(p) => (
         <Portal>
           <div class="selection-popover" style={{ left: `${p().x}px`, top: `${p().y}px` }} onMouseDown={(e) => e.preventDefault()}>
-            <button onClick={comment}>Comment</button>
-            <button onClick={() => ask(EXPLAIN)} title="Ask the agent to explain the selected passage">
+            <button onClick={comment} disabled={asking()}>Comment</button>
+            <button onClick={() => ask(EXPLAIN)} disabled={asking()} title="Ask the agent to explain the selection">
               Explain
             </button>
-            <button onClick={() => ask(REPHRASE)} title="Ask the agent to say the selected passage in different words">
-              Rephrase
-            </button>
+            <Show when={p().target.kind !== "code"}>
+              <button onClick={() => ask(REPHRASE)} title="Ask the agent to say the selected passage in different words">
+                Rephrase
+              </button>
+            </Show>
+            <Show when={error()}>{(message) => <span class="error" role="alert">{message()}</span>}</Show>
           </div>
         </Portal>
       )}

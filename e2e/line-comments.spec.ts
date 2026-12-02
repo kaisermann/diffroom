@@ -265,3 +265,37 @@ test("a past round takes no new line comments", async ({ page, mex }) => {
   await expect(composer(page)).toHaveCount(0);
   await expect(selectionFrame(page)).toHaveCount(0);
 });
+
+test("selecting code text opens the line-range composer from the popover", async ({ page, mex }) => {
+  await openCode(page, mex);
+  const first = row(page, "new:26").locator("td.code");
+  const last = row(page, "new:28").locator("td.code");
+  await last.scrollIntoViewIfNeeded();
+  await drag(page, first, last);
+  await page.locator(".selection-popover").getByRole("button", { name: "Comment" }).click();
+  await expect(composer(page).locator(".range-label")).toHaveText("Lines 26–28");
+  await expect(composer(page).locator("textarea")).toBeFocused();
+  await submit(page, "What happens here?");
+  expect((await mex.threads())[0].anchor).toEqual({ kind: "line", file: FILE, side: "new", line: 28, startSide: "new", startLine: 26 });
+});
+
+test("Explain uses the selected deleted line in the full split diff", async ({ page, mex }) => {
+  await page.goto(`${mex.url}code?mode=split`);
+  const cell = page.locator('section.diff[data-path="src/ui/OrderRow.tsx"] td.code[data-line-key="old:7"]');
+  await cell.scrollIntoViewIfNeeded();
+  const bounds = await cell.evaluate((node) => {
+    const range = document.createRange();
+    range.selectNodeContents(node);
+    const rect = range.getBoundingClientRect();
+    return { left: rect.left + 1, right: rect.right - 1, y: rect.top + rect.height / 2 };
+  });
+  await page.mouse.move(bounds.right, bounds.y);
+  await page.mouse.down();
+  await page.mouse.move(bounds.left, bounds.y, { steps: 8 });
+  await page.mouse.up();
+  await page.locator(".selection-popover").getByRole("button", { name: "Explain" }).click();
+  await expect(page.locator(".line-thread")).toContainText("Explain this");
+  expect((await mex.threads())[0].anchor).toEqual({
+    kind: "line", file: "src/ui/OrderRow.tsx", side: "old", line: 7, comparison: "full",
+  });
+});
