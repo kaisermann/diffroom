@@ -1,6 +1,6 @@
 # Home and Impact reports
 
-Use the selected round's `diff.patch`, even if `full.patch` also exists. Before reading it, keep the **Publication source** printed at launch or run `mex source --review "$target" --round "$round"` for an already open round. Use the part after `:` (the SHA-256 of `diff.patch`) as `patch` in the report. Save with the same `mex` executable as the review:
+Use the selected round's `diff.patch`, even if it also has `full.patch`. Keep its round number as `$round`. Before reading the patch, save the printed **Publication source** as `$source`. For an open review, get it with `mex source --review "$target" --round "$round"`. In the JSON, set `patch` to the part of `$source` after `:` (the SHA-256 hash of `diff.patch`). Use the same `mex` executable as the review:
 
 ```sh
 mex overview map --review "$target" --round "$round" --source "$source" < map.json
@@ -9,9 +9,9 @@ mex overview impact --review "$target" --round "$round" --source "$source" < imp
 
 ## Home
 
-Name what changed in a few words. Set exactly one of `nodes` (a short concept map), `mermaid` (one diagram), or `sections` (a notebook). Use `other` for useful changes outside the explanation, such as a formatting change in the same file.
+Name what changed in this round. Set exactly one of `nodes` (a concept map), `mermaid` (one diagram), or `sections` (a notebook). Use `other` for changes worth mentioning outside the main explanation.
 
-For `nodes`, use up to four concepts with one short note each. Changed concepts need a `file` from `diff.patch`. Use the new path for renamed files and the old path for deletions. The UI lists changed files that are not referenced in the map.
+Use up to four `nodes` with short notes. Every changed node needs a `file` from `diff.patch`: use the new path for a rename and the old path for a deletion. Home lists files the map doesn't cover under **Files outside the map**.
 
 ```json
 {
@@ -27,7 +27,7 @@ For `nodes`, use up to four concepts with one short note each. Changed concepts 
 }
 ```
 
-For Mermaid, put raw diagram text in `source`, without code fences, frontmatter, directives, links, or images. Give `description` a concise text equivalent. Put the supporting paths from `diff.patch` in `files`; Martian shows them as links beside the diagram.
+Put the Mermaid text in `source` without Markdown fences, frontmatter, directives, links, or images. Use `description` to explain what the image shows. Home links to the patch paths in `files`.
 
 ```json
 {
@@ -43,16 +43,16 @@ For Mermaid, put raw diagram text in `source`, without code fences, frontmatter,
 }
 ```
 
-For a notebook, add an optional one-sentence `intro` and one to six ordered `sections`. Each section has a `title`, an optional `note`, and one of these kinds:
+Use one to six `sections` in reading order. Add an `intro` if the title needs one sentence of explanation. Each section has a `title`, an optional `note`, and a `kind`:
 
-- `concept-map`: set `nodes` to the same array as in a standalone concept map. Use it where the reviewer needs to get oriented before going deeper.
-- `diagram`: set `mermaid` to the same object as above. Add another diagram section when it answers a different question.
-- `example`: write a short `prompt` for the choice and two to five `cases` with distinct `label`s. The first is selected initially. Each case has a `result`, one to six ordered `steps`, and supporting `files` from `diff.patch`. The browser displays the authored cases; the report contains data only.
-- `pending`: reserve a section by title while writing it. Publish the outline first when the work will take time. One publisher collects section results and resubmits the complete notebook whenever a section is ready. Keep completed sections and fill each placeholder in place; remove unneeded placeholders.
+- `concept-map`: use the same `nodes` as in a standalone map.
+- `diagram`: use the same `mermaid` object as in a standalone diagram.
+- `example`: write a short `prompt` and two to five `cases` with distinct labels. Home selects the first case. Give each case a `result`, one to six `steps`, and evidence `files` from the patch. Home shows these examples without running the code.
+- `pending`: reserve a section by title. Fill it in place when ready, or remove it if no longer needed.
 
-If a save would drop or change published content, read the saved `map.json` and keep that content on retry. `--replace` explicitly allows rewriting a completed map, diagram, notebook section, or Other finding. If the publication source is stale, reread the round before preparing a new report.
+Open the review before writing so the reviewer can use Changes. If the notebook will take time, publish the outline first. Have one writer save the full notebook as each section is ready. Home shows which sections are pending and marks new content with a **New** badge.
 
-Open the review before writing the notebook so the reviewer can use Changes immediately. Save sections as they become useful instead of waiting for the whole notebook. Home marks pending sections in place and shows a New badge elsewhere in the review when content arrives.
+If a save would overwrite published content, read `map.json` and keep that content on retry. Use `--replace` only to replace it on purpose. If the source no longer matches, read the round again before rewriting.
 
 ```json
 {
@@ -104,16 +104,20 @@ Open the review before writing the notebook so the reviewer can use Changes imme
 
 ## Impact
 
-Read the active workspace’s instructions to identify repositories, search tools, and available sources. A cached PR checkout supplies the patch; it does not define the workspace. If you cannot tell which workspace the user wants searched, confirm that before searching.
+Read the workspace's instructions to find its repositories and search tools. Use the cached PR checkout for the patch only. Ask which workspace to search if it is unclear.
 
-Start with concrete contracts from the patch: symbols, API routes, events, config keys, or schema fields. Follow them through imports, consumers, and runtime configuration as applicable. Use docs and indexes to find leads, then check those leads against source. Record where you searched, the source and revision that support each relationship, and what verification actually ran. List relevant sources you could not check. An empty `relationships` list means none found in the sources searched.
+Start with what other code can use: a function, API route, event, config key, or schema field. Find what uses it. Use docs and search indexes for leads, then check the source. Record where you searched, the file and commit behind each finding, and which checks you ran. List what you couldn't check. An empty `relationships` list means you found none in the sources you searched.
 
-Use the [visual Impact guidance](visual-explanations.md#impact-show-the-result-of-the-search) to plan the notebook. Compose up to six ordered `sections`. Start with the one that best answers the reviewer’s main question:
+Use up to six `sections` in the notebook. Start with the one that answers the reviewer's main question:
 
-- **`trace`**: name the changed `contracts`. For each, label what it does now, which patch `files` establish that, and which observed `systems` it connects to. A system edge names a finding by `id` and says what crosses the edge in `via`. An empty `systems` array means no edge is drawn; state the actual search result in `outcome`.
-- **`compare`**: give `cases` with the same starting conditions on both sides. Show short `before` and `after` values or calls. Use `takeaway` to point to where a reviewer would act. Set `basis` to `illustrated` for behavior traced in the patch or `what-if` for a proposed change; both are authored examples rather than executions. Link relevant patch `files` and consumer `findings`.
+- `trace`: list the changed `contracts`. For each, say what it does in `outcome`, link the patch in `files`, and list the `systems` you found. Set each system's `finding` to the finding's `id` and use `via` to say what connects them. If `systems` is empty, explain the search result in `outcome`.
+- `compare`: use the same starting conditions on both sides of each case. Show short `before` and `after` values or calls. Use `takeaway` to say what the reviewer can do with the result. Set `basis` to `illustrated` for behavior shown by the patch or `what-if` for a proposed change. Neither runs the code. Link patch `files` and consumer `findings`.
 
-Use short, distinct choice labels and leave the most useful case selected by default. Every linked finding needs a stable `id`, an `effect` (`change-required`, `existing-use`, or `unverified`), and structured `evidence` with the verified `owner/repo`, full commit SHA, file, and line or inclusive range. Reuse a finding when the same inspected source supports more than one edge. Use `existing-use` for an inspected edge without a demonstrated change; it makes no claim about downstream build compatibility. Put the widest relevant uncertainty in the notebook summary and the full limits under `unchecked`. Keep search scope and verification specific to this round; a test run on a newer PR head is not verification of the round being shown. Use `next` only when the evidence points to a specific follow-up.
+Use short, distinct choice labels. Put the best starting case first. Each linked finding needs a stable `id`, an `effect`, and `evidence` with the verified `owner/repo`, full commit SHA, file, and line or line range. Reuse the finding if it supports more than one connection.
+
+Use `change-required` when evidence shows the caller must change, `existing-use` for a use you found without evidence that it needs a change, or `unverified` when you couldn't check the effect. Reading a call site doesn't prove its build passes.
+
+Put the main open question in the summary and the full limits under `unchecked`. Report checks for this round only. A test on a newer PR commit doesn't verify this patch. Use `next` for a specific follow-up supported by the evidence.
 
 ```json
 {

@@ -1,13 +1,15 @@
 ---
 name: martian-explainer
-description: Open a GitHub pull request or local diff in Martian Explainer. Use to read changes, discuss code with the current OpenCode session, map what changed, or trace workspace impact.
+description: Use Martian Explainer to review a GitHub pull request or local diff, answer comments in the current OpenCode session, show what changed in Home, or trace effects across the workspace in Impact.
 ---
 
-## Open Changes
+## Open a review
 
-Use the installed `mex` on PATH. If `MEX_BIN` is set, use that executable throughout the review. If neither is available, follow the fork's [local installation instructions](https://github.com/kaisermann/martian-explainer#local-installation).
+Use `mex` from PATH. If `MEX_BIN` is set, use `"$MEX_BIN"` in place of `mex` in every command. If neither is available, see [local installation](https://github.com/kaisermann/martian-explainer#local-installation).
 
-For a GitHub PR URL, run `mex pr '<url>' --no-open` from any directory. If given only a PR number, resolve its URL with `gh pr view <number> --json url --jq .url` from the target checkout. Add `--explain` only when the user asks for written explanations. For a local diff, run `mex start` in its checkout:
+For a GitHub pull request (PR), run `mex pr '<url>' --no-open`. If you only have a PR number, run `gh pr view <number> --json url --jq .url` in that repository. Add `--explain` only if the user asks for written explanations.
+
+For a local diff, choose the revisions and run `mex start` in the checkout you want to review:
 
 | Target | `--base` | `--head` |
 |---|---|---|
@@ -16,24 +18,26 @@ For a GitHub PR URL, run `mex pr '<url>' --no-open` from any directory. If given
 | Last N commits | `HEAD~N` | `HEAD` |
 | Commit X | `X~1` | `X` |
 
-Use `mex start "<subject>" --target <stable-name> --base <base> --head <head> --diff-only --serve --no-open`. Without a target, try uncommitted changes first, then the current branch if there are none. Omit `--diff-only` when the user asks for written explanations.
+Run `mex start "<subject>" --target <stable-name> --base <base> --head <head> --diff-only --serve --no-open`. If the user didn't specify a diff, try uncommitted changes first, then the current branch. Omit `--diff-only` for written explanations.
 
-Open the printed **Review UI** URL in OpenCode's browser and verify the page loaded. Share the URL as soon as it is ready. Save the **Review target** directory for PRs; for `mex start`, use the parent of the printed **Review directory**. Always pass `--review "$target"` to follow-up commands, so the session's working directory and other open reviews do not affect them.
+Open the **Review UI** URL in OpenCode's browser. Check that the page loads and share the link. Keep the **Review target** as `$target`. For `mex start`, use the parent of **Review directory**. Pass `--review "$target"` to every follow-up command.
 
-## Write explanations when requested
+## Write the requested explanations
 
-For a new round that prints a **Prompt file**, keep its **Publication source** as `$source` and its round number as `$round`. Then read that prompt, the round's `diff.patch`, and `previous.md` if present. Save each requested aspect in order with `mex aspect NN --review "$target" --round "$round" --source "$source"` via stdin. Correct validation errors, but if the source is stale, reread the round before writing a new result. Skip aspects for unchanged or diff-only rounds.
+Read [how to show a change](references/visual-explanations.md) before writing an explanation, including a detailed reply.
 
-Read [Visualize the system and the change](references/visual-explanations.md) before authoring explanations. Let the reviewer trace what happens, compare what the patch changes, and see where a different input or edit would change the outcome. Apply the same rule to substantive conversation answers.
+For the Review tab, skip explanations if the round is unchanged or diff-only. If `mex` prints **Prompt file**, keep **Publication source** as `$source` and the round number as `$round`. Read the prompt, `diff.patch`, and `previous.md` if present. Save each explanation (called an *aspect* by `mex`) in order by piping it to `mex aspect NN --review "$target" --round "$round" --source "$source"`. Fix errors and retry. If the source no longer matches, read the round again before rewriting.
 
-## Map the change or trace impact when requested
+## Write Home or Impact
 
-Read [the visual authoring guide](references/visual-explanations.md) and [the report formats and search steps](references/overview.md). For Home, name what this round enables, then show it with a worked visual. Compose Impact as a notebook: let the reviewer follow changed contracts to named systems, select a case to see the effect, and open the exact patch and consumer source. Save only the requested reports; both work without written Review aspects.
+Save only the reports the user asks for. Before writing either, read [how to show a change](references/visual-explanations.md) and [how to save Home and Impact](references/overview.md). Both work even if you skip the Review tab.
 
-## Handle browser comments
+## Answer comments and finish the review
 
-Run `mex wait --review "$target"` in a background shell. Give the CLI at least 50 seconds per wait; keep waiting on `timeout`, stopping the loop when it returns a `comment` or `finished` event. Use the same session for replies.
+Keep the reviewed code unchanged while the review is open. Run `mex wait --review "$target"` in a background shell with at least 50 seconds to finish. Handle each result in the current session:
 
-For a comment, read the referenced line, file, aspect, or decision. Use the event's `patch` when present; otherwise read `diff.patch` in the round named by `id`. Answer briefly via stdin: `mex answer "$id" --review "$target"`. Use the `round/id` exactly as printed. When the reviewer asks for a change, append `@change: <instruction>` so it appears in the draft review note. To revise one, use `@change <id>: <instruction>`.
+- `timeout`: Wait again.
+- `comment`: Read what the comment points to. Use the event's `patch` if present, or `diff.patch` in the round named by `id`. Pipe your reply to `mex answer "$id" --review "$target"` using the printed `round/id`. If the reviewer asks for a code change, add `@change: <instruction>` on its own line. To revise a request, use `@change <id>: <instruction>`. Then wait again.
+- `finished`: Read the submitted `review.comments` together. Use `review.round` and the comment's comparison (`full.patch` for `comparison: "full"`, otherwise `diff.patch`). Follow the final note if a comment conflicts with it. Run `mex stop --review "$target"` and share the final note, the submitted comments, and any earlier requests the note leaves out.
 
-Continue waiting after each reply. Keep the checkout free of code edits during review. On `finished`, `review.comments` contains any comments the reviewer submitted together. Read their anchors against `review.round` (`full.patch` for `comparison: "full"`, otherwise `diff.patch`), and handle them together. The final note takes precedence over any comment in conflict. Run `mex stop --review "$target"` and report the final note, the submitted comments, and any earlier requested changes the note leaves out.
+Start replies with the answer. Use the code's own names, link to the relevant evidence, and say plainly what you didn't check.
