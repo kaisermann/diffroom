@@ -107,6 +107,8 @@ test("a selected piece of a decision is commented on or explained", async ({ pag
   await page.goto(`${mex.url}decisions`);
   const refund = page.locator("details.decision", { hasText: REFUND.question });
 
+  await expect(page.getByRole("button", { name: "Finish review" })).toBeVisible();
+  await expect(page.locator(".round-picker")).toHaveValue("02");
   // A piece of the question: selecting it does not open the decision.
   await select(page, refund.locator(".decision-question"));
   await expect(refund.locator(".decision-body")).toBeHidden();

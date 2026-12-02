@@ -1,0 +1,33 @@
+{
+  "patch": "552adcce020a70c580a9dd62ac76c6a9816b18f0c05df2e93d1251e7f2419531",
+  "content": {
+    "title": "Cancelling an order",
+    "nodes": [
+      {
+        "name": "Order row",
+        "note": "Asks for confirmation. Warns if no row changes.",
+        "changed": true,
+        "file": "src/ui/OrderRow.tsx"
+      },
+      {
+        "name": "Orders API",
+        "changed": true,
+        "file": "src/api/orders.ts",
+        "fromPrevious": "calls",
+        "backToPrevious": "now returns yes/no"
+      },
+      {
+        "name": "Orders table",
+        "note": "The query only cancels pending orders.",
+        "changed": false,
+        "fromPrevious": "runs update"
+      }
+    ],
+    "other": [
+      {
+        "note": "Order totals show two decimal places.",
+        "file": "src/ui/OrderRow.tsx"
+      }
+    ]
+  }
+}

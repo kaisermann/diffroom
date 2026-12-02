@@ -14,7 +14,7 @@ test("a diff-only round has a disabled Review tab and its main page leads to the
   await writeFile(path.join(round, "review.json"), JSON.stringify({ ...meta, diffOnly: true }));
 
   await page.goto(mex.url);
-  const tab = page.locator(".topbar-nav > *").first();
+  const tab = page.locator(".topbar-nav .nav-disabled");
   await expect(tab).toHaveText("Review");
   await expect(tab).toHaveAttribute("aria-disabled", "true");
   await expect(page.getByRole("link", { name: "Review", exact: true })).toHaveCount(0);

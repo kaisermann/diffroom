@@ -1,6 +1,8 @@
 // Data model shared by the server and the UI. Everything the UI needs for one
 // round of a review is one `Review` object fetched from `/api/review?round=`.
 
+import type { ChangeMap, ImpactReport, Overview } from "./overview.ts";
+
 export interface Review {
   subject: string;
   createdAt: string;
@@ -16,6 +18,8 @@ export interface Review {
   diff: DiffFile[];
   /** The whole change of an incremental round; sent only when asked for (`&full=1`). */
   fullDiff?: DiffFile[];
+  /** Optional agent reports for `diff`, scoped to the selected round. */
+  overview: { map: Overview<ChangeMap>; impact: Overview<ImpactReport> };
 }
 
 /**

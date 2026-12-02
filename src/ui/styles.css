@@ -496,6 +496,144 @@ code {
   padding: 24px;
 }
 
+.overview-page {
+  display: grid;
+  gap: 20px;
+  padding-block: 12px;
+  overflow-wrap: anywhere;
+}
+.overview-header h1 {
+  margin: 4px 0 8px;
+  font-size: clamp(26px, 5vw, 40px);
+  letter-spacing: -0.035em;
+  line-height: 1.12;
+}
+.overview-page p {
+  margin: 0;
+}
+.overview-page a {
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+.overview-label {
+  color: var(--fg-muted);
+  font: 600 11px/1.5 var(--mono);
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+}
+.overview-panel {
+  margin: 0;
+  padding: clamp(12px, 3vw, 20px);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-lg);
+}
+.overview-panel h2 {
+  margin: 0 0 8px;
+  font-size: 18px;
+}
+.overview-panel h3 {
+  margin: 0;
+  font-size: 15px;
+}
+.overview-heading {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 0 12px;
+  margin-block-end: 8px;
+}
+.overview-map {
+  display: grid;
+  grid-template-columns: repeat(calc(var(--nodes) - 1), minmax(0, 1fr) minmax(0, 84px)) minmax(0, 1fr);
+  gap: 6px;
+}
+.overview-map:has(> :only-child) {
+  grid-template-columns: minmax(0, 1fr);
+}
+.overview-node {
+  display: grid;
+  align-content: start;
+  gap: 5px;
+  padding: 12px;
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius);
+  background: var(--bg-subtle);
+}
+.overview-node.changed {
+  background: var(--add-bg);
+}
+.overview-node.changed .overview-label {
+  color: var(--success);
+}
+.overview-node a {
+  justify-self: start;
+  min-block-size: 24px;
+}
+.overview-connections {
+  align-self: center;
+  display: grid;
+  gap: 8px;
+  color: var(--fg-muted);
+  font-size: 12px;
+  line-height: 1.25;
+  text-align: center;
+}
+.overview-arrow {
+  display: block;
+  font-size: 22px;
+  line-height: 1;
+}
+.overview-sr {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  clip-path: inset(50%);
+  overflow: hidden;
+  white-space: nowrap;
+}
+.overview-other,
+.overview-finding + .overview-finding {
+  margin-block-start: 14px;
+  padding-block-start: 12px;
+  border-block-start: 1px solid var(--border);
+}
+.overview-panel ul {
+  margin: 4px 0 0;
+  padding-inline-start: 20px;
+}
+.overview-footprint li + li,
+.overview-finding p + p {
+  margin-block-start: 6px;
+}
+.overview-footprint summary {
+  min-block-size: 24px;
+  cursor: pointer;
+}
+.overview-panel ul + h2 {
+  margin-block-start: 16px;
+}
+@media (max-width: 720px) {
+  .overview-map {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .overview-connections {
+    text-align: start;
+  }
+  .overview-connections:empty {
+    display: none;
+  }
+  .overview-connections p {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+  }
+  .overview-arrow {
+    order: -1;
+    rotate: 90deg;
+  }
+}
+
 /* The Code page uses the whole width: tree on the left, diffs on the right. */
 .page:has(> .code-layout) {
   max-width: none;

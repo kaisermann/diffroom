@@ -1,6 +1,6 @@
 ---
 name: martian-explainer
-description: Open a GitHub pull request or local Git diff in Martian Explainer's Changes view. Use when someone wants to read changed files and discuss code with the current OpenCode session in the browser.
+description: Open a GitHub pull request or local diff in Martian Explainer. Use to read changes, discuss code with the current OpenCode session, map what changed, or trace workspace impact.
 ---
 
 ## Open Changes
@@ -22,7 +22,11 @@ Open the printed **Review UI** URL in OpenCode's browser and verify the page loa
 
 ## Write explanations when requested
 
-For a new round that prints a **Prompt file**, read that file, the round's `diff.patch`, and `previous.md` if present. Follow the prompt and save each requested aspect in order with `mex aspect NN --review "$target"` via stdin. Correct any validation errors. If the round is unchanged or diff-only, go straight to feedback.
+For a new round that prints a **Prompt file**, read that file, the round's `diff.patch`, and `previous.md` if present. Follow the prompt and save each requested aspect in order with `mex aspect NN --review "$target"` via stdin. Correct any validation errors. Skip this step for unchanged or diff-only rounds.
+
+## Map the change or trace impact when requested
+
+Read [the report formats and search steps](references/overview.md). Save only the reports the user asks for. Open **Home** for the map or **Impact** for the workspace search; both work without written Review aspects.
 
 ## Handle browser comments
 
