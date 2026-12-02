@@ -86,16 +86,21 @@ export function HomePage() {
   );
 }
 
+function conceptFiles(nodes: MapNode[]): string[] {
+  return nodes.flatMap((node) => node.file ? [node.file] : []);
+}
+
 function mapFiles(map: ChangeMap) {
   if ("sections" in map) {
     return map.sections.flatMap((section) => {
+      if (section.kind === "concept-map") return conceptFiles(section.nodes);
       if (section.kind === "diagram") return section.mermaid.files;
       if (section.kind === "example") return section.cases.flatMap((choice) => choice.files);
       return [];
     });
   }
   if ("mermaid" in map) return map.mermaid.files;
-  return map.nodes.map((node) => node.file);
+  return conceptFiles(map.nodes);
 }
 
 function EvidenceLinks(props: { files: string[]; round: RoundInfo }) {
@@ -124,6 +129,11 @@ function MapContent(props: { map: ChangeMap; round: RoundInfo }) {
                     <Show when={section.note}><p class="muted">{section.note}</p></Show>
                   </div>
                 </header>
+                {section.kind === "concept-map" && (
+                  <div class="overview-panel">
+                    <ConceptMap nodes={section.nodes} round={props.round} />
+                  </div>
+                )}
                 {section.kind === "diagram" && (
                   <div class="overview-panel">
                     <MermaidDiagram source={section.mermaid.source} description={section.mermaid.description} />

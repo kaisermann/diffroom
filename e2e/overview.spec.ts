@@ -1,6 +1,6 @@
 import { spawnSync } from "node:child_process";
 import { createHash } from "node:crypto";
-import { readFile } from "node:fs/promises";
+import { appendFile, readFile } from "node:fs/promises";
 import path from "node:path";
 import { expect, test } from "./fixtures.ts";
 
@@ -141,11 +141,23 @@ test("a Mermaid sequence replaces the concept map, with evidence links even if r
   await expect(evidence).toBeVisible();
 });
 
-test("the Home notebook shows separate diagrams and changes the example and its evidence from the keyboard", async ({ page, mex }) => {
+test("the Home notebook mixes a concept map, multiple diagrams, and a keyboard-operated example", async ({ page, mex }) => {
   const row = "src/ui/OrderRow.tsx";
   const api = "src/api/orders.ts";
-  const patch = createHash("sha256").update(await readFile(path.join(mex.dir, "02", "diff.patch"))).digest("hex");
+  const policy = "src/api/cancel-policy.ts";
+  const patchFile = path.join(mex.dir, "02", "diff.patch");
+  await appendFile(patchFile, `\ndiff --git a/${policy} b/${policy}\nnew file mode 100644\n--- /dev/null\n+++ b/${policy}\n@@ -0,0 +1 @@\n+export const cancellableStatus = "pending";\n`);
+  const patch = createHash("sha256").update(await readFile(patchFile)).digest("hex");
+  const nodes = [
+    { name: "Order row", changed: true, file: row },
+    { name: "Cancellation policy", changed: true, file: policy, fromPrevious: "uses" },
+  ];
   const sections = [
+    {
+      kind: "concept-map",
+      title: "Where do the cancellation rules live?",
+      nodes,
+    },
     {
       kind: "example",
       title: "What happens at confirmation?",
@@ -171,15 +183,20 @@ test("the Home notebook shows separate diagrams and changes the example and its 
     [path.resolve("dist/cli.js"), "overview", "map", "--review", mex.dir, "--round", "02"],
     { input: JSON.stringify({ patch, content: { title: "Cancellation notebook", sections } }), encoding: "utf8" },
   );
-  sections[0].cases![1].files = ["outside-the-patch.ts"];
+  nodes[1].file = "outside-the-patch.ts";
   const rejected = write();
   expect(rejected.status, rejected.stderr).toBe(1);
-  sections[0].cases![1].files = [row];
+  nodes[1].file = policy;
   const saved = write();
   expect(saved.status, saved.stderr).toBe(0);
 
   await page.setViewportSize({ width: 320, height: 812 });
   await page.goto(`${mex.url}home`);
+  const conceptMap = page.getByRole("region", { name: "Where do the cancellation rules live?" });
+  await expect(conceptMap.getByRole("heading", { name: "Cancellation policy" })).toBeVisible();
+  await expect(conceptMap.getByRole("link", { name: "cancel-policy.ts patch" })).toHaveAttribute(
+    "href", "/code?round=02&diff=round#file-src:2Fapi:2Fcancel-policy.ts",
+  );
   const example = page.getByRole("region", { name: "What happens at confirmation?" });
   await expect(example.getByRole("heading", { name: "Order cancelled" })).toBeVisible();
   await expect(example.getByRole("link", { name: `${api} patch` })).toBeVisible();

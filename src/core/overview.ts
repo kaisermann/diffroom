@@ -19,11 +19,12 @@ export type MapDiagram = { source: string; description: string; files: string[] 
 /** The result, trace, and evidence for one input to an illustrated example. */
 export type ExampleCase = { label: string; result: string; steps: string[]; files: string[] };
 
-/** One question and its diagram or interactive example. */
+/** One question and its map, diagram, or interactive example. */
 export type NotebookSection = {
   title: string;
   note?: string;
 } & (
+  | { kind: "concept-map"; nodes: MapNode[] }
   | { kind: "diagram"; mermaid: MapDiagram }
   | { kind: "example"; prompt: string; cases: ExampleCase[] }
   | { kind: "pending" }
@@ -66,6 +67,17 @@ const isTextList = (value: unknown): value is string[] => Array.isArray(value) &
 
 function isChangeMap(value: unknown, files: Set<string>): value is ChangeMap {
   const isFile = (file: unknown) => isText(file) && files.has(file);
+  const isNodes = (nodes: unknown) =>
+    Array.isArray(nodes) && nodes.length >= 1 && nodes.length <= 4 && nodes.every((node, index) =>
+      isObject(node) &&
+      isText(node.name) &&
+      typeof node.changed === "boolean" &&
+      (node.note === undefined || isText(node.note)) &&
+      (node.file === undefined || isFile(node.file)) &&
+      (!node.changed || isFile(node.file)) &&
+      (node.fromPrevious === undefined || (index > 0 && isText(node.fromPrevious))) &&
+      (node.backToPrevious === undefined || (index > 0 && isText(node.backToPrevious))),
+    );
   const isEvidence = (list: unknown) =>
     isTextList(list) && list.length > 0 && new Set(list).size === list.length && list.every(isFile);
   const isDiagram = (diagram: unknown) =>
@@ -75,7 +87,8 @@ function isChangeMap(value: unknown, files: Set<string>): value is ChangeMap {
     isTextList(choice.steps) && choice.steps.length >= 1 && choice.steps.length <= 6 && isEvidence(choice.files);
   const isSection = (section: unknown) => {
     if (!isObject(section) || !isText(section.title) || (section.note !== undefined && !isText(section.note))) return false;
-    if (section.kind === "pending") return section.mermaid === undefined && section.cases === undefined;
+    if (section.kind === "pending") return section.nodes === undefined && section.mermaid === undefined && section.cases === undefined;
+    if (section.kind === "concept-map") return isNodes(section.nodes);
     if (section.kind === "diagram") return isDiagram(section.mermaid);
     if (section.kind !== "example" || !isText(section.prompt)) return false;
     const cases = section.cases;
@@ -92,17 +105,7 @@ function isChangeMap(value: unknown, files: Set<string>): value is ChangeMap {
       Array.isArray(sections) && sections.length >= 1 && sections.length <= 6 && sections.every(isSection);
   }
   if (mermaid !== undefined) return nodes === undefined && isDiagram(mermaid);
-  if (!Array.isArray(nodes) || nodes.length === 0 || nodes.length > 4) return false;
-  return nodes.every((node, index) =>
-    isObject(node) &&
-    isText(node.name) &&
-    typeof node.changed === "boolean" &&
-    (node.note === undefined || isText(node.note)) &&
-    (node.file === undefined || isFile(node.file)) &&
-    (!node.changed || isFile(node.file)) &&
-    (node.fromPrevious === undefined || (index > 0 && isText(node.fromPrevious))) &&
-    (node.backToPrevious === undefined || (index > 0 && isText(node.backToPrevious))),
-  );
+  return isNodes(nodes);
 }
 
 function isImpactReport(value: unknown): value is ImpactReport {
