@@ -1,10 +1,10 @@
 # Home and Impact reports
 
-Use the selected round's `diff.patch`, even if `full.patch` also exists. Record the SHA-256 of `diff.patch` before starting. Use that value as `patch` and save the result through the same `mex` executable as the review:
+Use the selected round's `diff.patch`, even if `full.patch` also exists. Before reading it, keep the **Publication source** printed at launch or run `mex source --review "$target" --round "$round"` for an already open round. Use the part after `:` (the SHA-256 of `diff.patch`) as `patch` in the report. Save with the same `mex` executable as the review:
 
 ```sh
-mex overview map --review "$target" --round "$round" < map.json
-mex overview impact --review "$target" --round "$round" < impact.json
+mex overview map --review "$target" --round "$round" --source "$source" < map.json
+mex overview impact --review "$target" --round "$round" --source "$source" < impact.json
 ```
 
 ## Home
@@ -48,7 +48,7 @@ For a notebook, add an optional one-sentence `intro` and one to six ordered `sec
 - `concept-map`: set `nodes` to the same array as in a standalone concept map. Use it where the reviewer needs to get oriented before going deeper.
 - `diagram`: set `mermaid` to the same object as above. Add another diagram section when it answers a different question.
 - `example`: write a short `prompt` for the choice and two to five `cases` with distinct `label`s. The first is selected initially. Each case has a `result`, one to six ordered `steps`, and supporting `files` from `diff.patch`. The browser displays the authored cases; the report contains data only.
-- `pending`: reserve a section by title while writing it. Publish the outline first when the work will take time, then resubmit the complete notebook snapshot whenever a section is ready. Keep existing sections in the snapshot; replace the pending entry in place. Remove a placeholder if you decide its section isn't needed. Reuse the same patch hash unless the round’s diff changes.
+- `pending`: reserve a section by title while writing it. Publish the outline first when the work will take time. One publisher collects section results and resubmits the complete notebook whenever a section is ready. Keep completed sections and fill each placeholder in place; remove unneeded placeholders. If a save reports missing completed sections, read the saved `map.json` and keep those sections on retry. Use `--replace` only when intentionally rewriting completed sections. If the publication source is stale, reread the round before preparing a new report.
 
 Open the review before writing the notebook so the reviewer can use Changes immediately. Save sections as they become useful instead of waiting for the whole notebook. Home marks pending sections in place and shows a New badge elsewhere in the review when content arrives.
 

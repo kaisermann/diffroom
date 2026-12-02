@@ -1,7 +1,9 @@
-import { createHash } from "node:crypto";
+import { writeFileSync } from "node:fs";
 import { readFile } from "node:fs/promises";
+import { isDeepStrictEqual } from "node:util";
 import path from "node:path";
 import { isMermaidSource } from "./mermaid.ts";
+import { publishArtifact, readOptional, removeTemporary } from "./publication.ts";
 
 /** A concept in the change. Arrows connect only adjacent concepts. */
 export type MapNode = {
@@ -123,11 +125,6 @@ const validators: { [K in OverviewKind]: (value: unknown, files: Set<string>) =>
   impact: isImpactReport,
 };
 
-/** The identity of the round's saved diff.patch, including its context lines. */
-export function patchHash(patch: Buffer): string {
-  return createHash("sha256").update(patch).digest("hex");
-}
-
 /** Checks a report against the exact patch and the file paths it can link to. */
 export function checkOverview<K extends OverviewKind>(
   kind: K,
@@ -146,6 +143,38 @@ export function checkOverview<K extends OverviewKind>(
   const content = value.content;
   if (!validators[kind](content, files)) return { status: "invalid" };
   return { status: "ready", content };
+}
+
+/** Publishes a Home snapshot without silently losing a completed section. */
+export function publishMap(
+  dir: string, sourceId: string, source: string, next: ChangeMap, hash: string, files: Set<string>, replace: boolean,
+): void {
+  const target = path.join(dir, "map.json");
+  // Hold the lock across both the comparison and rename, including intentional replacements.
+  const lock = path.join(dir, `.map-${sourceId.split(":")[0]}.lock`);
+  try {
+    writeFileSync(lock, `${process.pid}\n`, { flag: "wx" });
+  } catch (error) {
+    if ((error as NodeJS.ErrnoException).code !== "EEXIST") throw error;
+    throw new Error(`another Home publication holds ${lock}; retry after it finishes`);
+  }
+  try {
+    publishArtifact(dir, sourceId, target, source, () => {
+      const previous = checkOverview("map", readOptional(target) ?? "", hash, files);
+      if (replace || previous.status !== "ready" || !("sections" in previous.content)) return;
+      const completed = previous.content.sections.filter((section) => section.kind !== "pending");
+      const nextSections = "sections" in next ? next.sections : [];
+      let retained = 0;
+      for (const section of nextSections) {
+        if (isDeepStrictEqual(section, completed[retained])) retained++;
+      }
+      if (retained !== completed.length) {
+        throw new Error("Home has completed sections missing or out of order; reload and keep them, or use --replace to replace them");
+      }
+    });
+  } finally {
+    removeTemporary(lock);
+  }
 }
 
 /** Reads round-local reports without making a missing or malformed report hide the diff. */

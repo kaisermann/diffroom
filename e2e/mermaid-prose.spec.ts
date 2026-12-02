@@ -1,7 +1,7 @@
 import { spawnSync } from "node:child_process";
 import { appendFile, readdir } from "node:fs/promises";
 import path from "node:path";
-import { expect, test } from "./fixtures.ts";
+import { expect, publicationArgs, test } from "./fixtures.ts";
 
 const description = "The order row passes cancellation to the API.";
 const diagram = [
@@ -13,12 +13,13 @@ const diagram = [
 ].join("\n");
 
 test("Mermaid fences render in Review and alongside a saved answer in Changes", async ({ page, mex }) => {
-  const opt = (args: string[], input: string) => {
-    const result = spawnSync(process.execPath, [path.resolve("dist/cli.js"), ...args, "--review", mex.dir], { input, encoding: "utf8" });
+  const run = (args: string[], input: string) => {
+    const result = spawnSync(process.execPath, [path.resolve("dist/cli.js"), ...args], { input, encoding: "utf8" });
     expect(result.status, result.stderr).toBe(0);
   };
+  const args = publicationArgs(mex.dir);
   const [aspect] = (await readdir(path.join(mex.dir, "02/aspects"))).sort();
-  opt(["aspect", "01"], [
+  run(["aspect", "01", ...args], [
     "# How does cancellation reach the API?", "", diagram, "", "---", "",
     "```mermaid", "sequenceDiagram", "accDescr: The API replies with the outcome.", "Row->>API: Cancel", "API-->>Row: Outcome", "```", "",
     "```mermaid", "sequenceDiagram", "this is not a sequence", "```", "",
@@ -41,7 +42,7 @@ test("Mermaid fences render in Review and alongside a saved answer in Changes", 
   });
   expect(response.ok()).toBe(true);
   const { id } = await response.json();
-  opt(["answer", `02/${id}`], diagram);
+  run(["answer", `02/${id}`, "--review", mex.dir], diagram);
   await page.goto(`${mex.url}code?diff=round#file-src:2Fapi:2Forders.ts`);
   await expect(page.locator(".message-body").getByRole("img", { name: description })).toBeVisible();
 });

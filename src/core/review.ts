@@ -7,7 +7,8 @@ import { MEDIA_DIR, MEDIA_URL, aspectParts, isSkipped, parseAspect } from "./asp
 import { readSource } from "./source.ts";
 import * as git from "./git.ts";
 import { formatThreads, readThreadsFile } from "./threads.ts";
-import { patchHash, readOverview } from "./overview.ts";
+import { readOverview } from "./overview.ts";
+import { patchHash } from "./publication.ts";
 import { carryViewed } from "./viewed.ts";
 import type { DiffFile, Review, RoundInfo, Thread, ThreadRef } from "./types.ts";
 

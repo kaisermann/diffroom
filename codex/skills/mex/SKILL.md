@@ -71,12 +71,12 @@ mex serve --agent codex
 
 The reviewer gets the code diff at once and reads it while you write; the page shows how many aspects are ready and picks up each one as soon as it is saved. With `--agent` the server answers the reviewer's comments itself, in a separate read-only session of the agent, so that an answer appears in the thread while it is being written.
 
-Read `aspects.md` in the round directory. It is the prompt: the text before the first `##` is the rules and the output format, every `##` is one aspect to write. Read `diff.patch` there (and `previous.md` for an incremental round). Read the source files around the change when you need them to understand it, but explain the change, not the files.
+Keep the printed **Publication source** as `$source`, the round number as `$round`, and the parent of the round directory as `$target`. Then read `aspects.md` in the round directory. It is the prompt: the text before the first `##` is the rules and the output format, every `##` is one aspect to write. Read `diff.patch` there (and `previous.md` for an incremental round). Read the source files around the change when you need them to understand it, but explain the change, not the files.
 
 Write the aspects in the order `mex start` printed them, one at a time, and save each through the CLI, never by writing the file yourself:
 
 ```
-mex aspect NN <<'EOF'
+mex aspect NN --review "$target" --round "$round" --source "$source" <<'EOF'
 # <question>
 ...
 EOF
