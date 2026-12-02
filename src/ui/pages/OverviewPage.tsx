@@ -2,33 +2,17 @@ import { For, Show, createMemo, createSignal, createUniqueId } from "solid-js";
 import { A } from "@solidjs/router";
 import type { ChangeMap, MapNode, NotebookSection } from "../../core/overview.ts";
 import type { DiffFile, RoundInfo } from "../../core/types.ts";
-import { fileAnchor } from "../components/Diff.tsx";
 import { buildTree, treeFiles } from "../components/FileTree.tsx";
 import { MermaidDiagram } from "../components/MermaidDiagram.tsx";
-import { useReview } from "../review.tsx";
-
-function useOverviewRound() {
-  const review = useReview();
-  return () => {
-    const data = review();
-    const selected = review.round() ?? data?.rounds.at(-1)?.id;
-    return data?.round.id === selected ? data : undefined;
-  };
-}
-
-/** Evidence links stay with the round and comparison that the report describes. */
-function changesLink(round: RoundInfo, file?: string) {
-  const query = new URLSearchParams({ round: round.id });
-  if (round.kind === "incremental") query.set("diff", "round");
-  return `/code?${query}${file ? `#${fileAnchor(file)}` : ""}`;
-}
+import { useSelectedReview } from "../review.tsx";
+import { changesLink } from "../reportEvidence.ts";
 
 const fileName = (file: string) => file.split("/").at(-1);
 const fileCount = (n: number) => `${n} ${n === 1 ? "file" : "files"}`;
 
 /** The round's map or notebook and its patch evidence. */
 export function HomePage() {
-  const round = useOverviewRound();
+  const round = useSelectedReview();
   return (
     <Show when={round()} fallback={<p class="muted">Loading…</p>}>
       {(data) => {
@@ -296,68 +280,3 @@ function Footprint(props: { files: DiffFile[]; round: RoundInfo }) {
     </Show>
   );
 }
-
-/** The agent's findings and the limits of an optional workspace search. */
-export function ImpactPage() {
-  const round = useOverviewRound();
-  return (
-    <Show when={round()} fallback={<p class="muted">Loading…</p>}>
-      {(data) => {
-        const impact = () => data().overview.impact;
-        const content = () => {
-          const value = impact();
-          return value.status === "ready" ? value.content : undefined;
-        };
-        return (
-          <div class="overview-page">
-            <header class="overview-header">
-              <p class="overview-label">Workspace review</p>
-              <h1>Impact</h1>
-            </header>
-            <Show when={content()} fallback={
-              <section class="overview-panel">
-                <h2>{impactStatus[impact().status]}</h2>
-                <p>Ask your review agent to follow the changed contracts using the workspace’s instructions and available sources.</p>
-              </section>
-            }>
-              {(report) => (
-                <>
-                  <section class="overview-panel">
-                    <h2>Relationships found</h2>
-                    <Show when={report().relationships.length > 0} fallback={<p>No relationships found in the sources searched.</p>}>
-                      <For each={report().relationships}>
-                        {(item) => (
-                          <article class="overview-finding">
-                            <h3>{item.consumer}</h3>
-                            <p>{item.relationship}</p>
-                            <p><strong>Evidence:</strong> {item.evidence}</p>
-                            <p><strong>Verification:</strong> {item.verification}</p>
-                          </article>
-                        )}
-                      </For>
-                    </Show>
-                  </section>
-                  <section class="overview-panel">
-                    <h2>Sources searched</h2>
-                    <ul><For each={report().searched}>{(source) => <li>{source}</li>}</For></ul>
-                    <Show when={report().unchecked.length > 0}>
-                      <h2>Not checked</h2>
-                      <ul><For each={report().unchecked}>{(source) => <li>{source}</li>}</For></ul>
-                    </Show>
-                  </section>
-                </>
-              )}
-            </Show>
-          </div>
-        );
-      }}
-    </Show>
-  );
-}
-
-const impactStatus = {
-  ready: "Workspace search complete",
-  "not-written": "Workspace search not run",
-  stale: "The patch changed",
-  invalid: "Report could not be read",
-};

@@ -28,7 +28,7 @@ Read [Visualize the system and the change](references/visual-explanations.md) be
 
 ## Map the change or trace impact when requested
 
-Read [the visual authoring guide](references/visual-explanations.md) and [the report formats and search steps](references/overview.md). Lead Home with a worked example. Lead Impact with what changed for consumers and what remains unknown. Save only the requested reports; both work without written Review aspects.
+Read [the visual authoring guide](references/visual-explanations.md) and [the report formats and search steps](references/overview.md). Lead Home with a worked example. Compose Impact as a notebook: let the reviewer follow changed contracts to named systems, select a case to see the effect, and open the exact patch and consumer source. Save only the requested reports; both work without written Review aspects.
 
 ## Handle browser comments
 

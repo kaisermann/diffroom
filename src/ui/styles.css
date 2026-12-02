@@ -638,17 +638,11 @@ code {
   overflow: hidden;
   white-space: nowrap;
 }
-.overview-finding + .overview-finding {
-  margin-block-start: var(--space-4);
-  padding-block-start: var(--space-4);
-  border-block-start: 1px solid var(--border);
-}
 .overview-panel ul {
   margin: var(--space-2) 0 0;
   padding-inline-start: 20px;
 }
-.overview-panel li + li,
-.overview-finding p + p {
+.overview-panel li + li {
   margin-block-start: var(--space-2);
 }
 .overview-footprint summary {
@@ -795,6 +789,189 @@ code {
   min-block-size: 24px;
   cursor: pointer;
   color: var(--fg-muted);
+}
+.impact-page {
+  gap: var(--space-8);
+}
+.impact-page .overview-header {
+  padding-block-end: var(--space-4);
+  border-block-end: 1px solid var(--border);
+}
+.impact-section,
+.impact-scope,
+.impact-comparison {
+  display: grid;
+  gap: var(--space-4);
+}
+.impact-options {
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 10rem), 1fr));
+}
+.impact-trace {
+  display: grid;
+  gap: var(--space-2);
+}
+.impact-contract,
+.impact-system,
+.impact-pair > div {
+  display: grid;
+  align-content: start;
+  gap: var(--space-2);
+  min-inline-size: 0;
+  padding: var(--space-4);
+  background: var(--bg-subtle);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+}
+.impact-contract {
+  border-inline-start: 3px solid var(--done);
+}
+.impact-contract h3 {
+  font-size: 20px;
+}
+.impact-direction,
+.impact-edge {
+  color: var(--fg-muted);
+  font-size: 13px;
+}
+.impact-direction span,
+.impact-edge span {
+  color: var(--done);
+  font-size: 18px;
+}
+.impact-page :is(.impact-systems, .impact-links) {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.impact-systems {
+  display: grid;
+  gap: var(--space-2);
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 14rem), 1fr));
+}
+.impact-trace > .impact-systems {
+  grid-template-columns: minmax(0, 1fr);
+  margin-inline-start: var(--space-2);
+  padding-inline-start: var(--space-4);
+  border-inline-start: 1px solid var(--border-strong);
+}
+.impact-trace .impact-system {
+  position: relative;
+}
+.impact-trace .impact-system::before {
+  content: "";
+  position: absolute;
+  inset-block-start: var(--space-4);
+  inset-inline-end: 100%;
+  inline-size: var(--space-4);
+  border-block-start: 1px solid var(--border-strong);
+}
+.impact-page :is(.impact-systems, .impact-links) > li {
+  margin: 0;
+}
+.impact-system-heading,
+.impact-links {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: var(--space-1) var(--space-3);
+}
+.impact-effect {
+  display: inline-block;
+  padding: 2px var(--space-2);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  color: var(--fg-muted);
+  font-size: 12px;
+  font-weight: 600;
+}
+.impact-effect[data-effect="change-required"] {
+  color: var(--done);
+  border-color: currentColor;
+}
+.impact-page :is(a, summary) {
+  min-block-size: 24px;
+  width: fit-content;
+}
+.impact-page summary {
+  cursor: pointer;
+  color: var(--fg-muted);
+}
+.impact-page details[open] > summary {
+  margin-block-end: var(--space-2);
+}
+.impact-system details p + p {
+  margin-block-start: var(--space-2);
+}
+.impact-pair {
+  display: grid;
+  gap: var(--space-2);
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  margin: 0;
+}
+.impact-pair dt {
+  color: var(--fg-muted);
+  font-weight: 600;
+}
+.impact-pair dd {
+  margin: 0;
+  font-size: 16px;
+  line-height: 1.45;
+}
+.impact-pair > div:last-child {
+  border-inline-start: 3px solid var(--done);
+}
+.impact-next {
+  border-inline-start: 3px solid var(--done);
+}
+.impact-scope :is(h2, ul) {
+  margin-block: 0;
+}
+@container (inline-size >= 44rem) {
+  .impact-trace:has([data-fanout]) > .impact-direction {
+    position: relative;
+    justify-self: center;
+  }
+  .impact-trace:has([data-fanout]) > .impact-direction::after {
+    content: "";
+    position: absolute;
+    inset-inline-start: 50%;
+    inset-block-start: 100%;
+    block-size: var(--space-2);
+    border-inline-start: 1px solid var(--border-strong);
+  }
+  .impact-trace > .impact-systems[data-fanout] {
+    grid-template-columns: repeat(var(--impact-branches), minmax(0, 1fr));
+    margin-inline-start: 0;
+    padding: var(--space-4) 0 0;
+    border-inline-start: 0;
+  }
+  .impact-systems[data-fanout] > .impact-system::before,
+  .impact-systems[data-fanout] > .impact-system::after {
+    content: "";
+    position: absolute;
+    inset-block-start: calc(-1 * var(--space-4) - 1px);
+  }
+  .impact-systems[data-fanout] > .impact-system::before {
+    inset-inline: 50% auto;
+    inline-size: 0;
+    block-size: var(--space-4);
+    border-inline-start: 1px solid var(--border-strong);
+  }
+  .impact-systems[data-fanout] > .impact-system::after {
+    inset-inline: calc(-1 * var(--space-2));
+    border-block-start: 1px solid var(--border-strong);
+  }
+  .impact-systems[data-fanout] > .impact-system:first-child::after {
+    inset-inline-start: 50%;
+  }
+  .impact-systems[data-fanout] > .impact-system:last-child::after {
+    inset-inline-end: 50%;
+  }
+}
+@container (inline-size < 26rem) {
+  .impact-pair {
+    grid-template-columns: minmax(0, 1fr);
+  }
 }
 @media (prefers-reduced-motion: no-preference) {
   .notebook-trace {

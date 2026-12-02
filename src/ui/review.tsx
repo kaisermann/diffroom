@@ -50,3 +50,13 @@ export function useReview(): ReviewApi {
   if (!ctx) throw new Error("useReview outside ReviewProvider");
   return ctx;
 }
+
+/** Returns the selected round only after its data arrives. */
+export function useSelectedReview() {
+  const review = useReview();
+  return () => {
+    const data = review();
+    const selected = review.round() ?? data?.rounds.at(-1)?.id;
+    return data?.round.id === selected ? data : undefined;
+  };
+}

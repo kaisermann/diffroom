@@ -1,7 +1,8 @@
 // Data model shared by the server and the UI. Everything the UI needs for one
 // round of a review is one `Review` object fetched from `/api/review?round=`.
 
-import type { ChangeMap, ImpactReport, Overview } from "./overview.ts";
+import type { ChangeMap, Overview } from "./overview.ts";
+import type { ImpactReport } from "./impact.ts";
 
 export interface Review {
   subject: string;

@@ -7,7 +7,8 @@ import { AspectPage } from "./pages/AspectPage.tsx";
 import { CodePage } from "./pages/CodePage.tsx";
 import { DecisionsPage } from "./pages/DecisionsPage.tsx";
 import { watchDiagrams } from "./diagrams.ts";
-import { HomePage, ImpactPage } from "./pages/OverviewPage.tsx";
+import { HomePage } from "./pages/OverviewPage.tsx";
+import { ImpactPage } from "./pages/ImpactPage.tsx";
 
 render(
   () => (
