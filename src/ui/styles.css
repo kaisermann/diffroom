@@ -551,7 +551,7 @@ code {
 .overview-map:has(> :only-child) {
   grid-template-columns: minmax(0, 1fr);
 }
-.overview-diagram {
+.mermaid-image {
   display: block;
   inline-size: fit-content;
   max-inline-size: 100%;

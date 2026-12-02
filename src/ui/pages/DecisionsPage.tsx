@@ -5,6 +5,7 @@ import { useDecisions } from "../decisions.tsx";
 import { useComments } from "../comments.tsx";
 import { fileAnchor } from "../components/Diff.tsx";
 import { MarginThreads, useSelectionPopover } from "../components/TextComments.tsx";
+import { Prose } from "../components/Prose.tsx";
 import { focusRequest } from "../threadFocus.ts";
 import { ChevronRightIcon } from "../icons.tsx";
 import type { BreadcrumbSource, DecisionView } from "../../core/types.ts";
@@ -196,7 +197,7 @@ function Decision(props: {
         <Show when={e().reasonHtml}>
           {(html) => (
             <Field label="Why">
-              <div class="prose" innerHTML={html()} />
+              <Prose html={html()} />
             </Field>
           )}
         </Show>
@@ -234,7 +235,7 @@ function Decision(props: {
         <Show when={e().detailsHtml}>
           {(html) => (
             <Field label={e().source === "plan" ? "The plan" : "Details"}>
-              <div class="prose decision-details" innerHTML={html()} />
+              <Prose class="decision-details" html={html()} />
             </Field>
           )}
         </Show>

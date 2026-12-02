@@ -14,6 +14,7 @@ For each aspect below write one markdown text in this format:
 
 Rules:
 - Write for reading, not for scanning: paragraphs, not bullet lists, unless a list is genuinely the clearest form.
+- Use a fenced `mermaid` diagram when a reader would otherwise piece a relationship together across files: a flowchart for ownership or dependencies, a sequence diagram for messages and replies, or a state diagram for transitions. Show one question with short labels, name what arrows mean, include `accDescr` and nearby `@diff` evidence, and let the picture replace repeated prose.
 - Embed code by reference, never by pasting. A line of the form `@diff path/to/file.ts:12-40` (new-file line numbers; `:12` for a single line; no range for the whole file) is replaced by the actual diff. Put a reference right after the sentence that talks about that code.
 - Show screenshots and recordings by reference too: save the file into `media/` of the round directory printed by `mex start` and put `![what it shows](media/name.png)` on its own line where the text talks about it. `.png`, `.jpg`, `.gif`, `.webp` are shown as images, `.mp4`, `.webm`, `.mov` as a video player. Only reference files you have actually saved.
 - Mention files only when the reader needs to open them; otherwise talk about behaviour.
