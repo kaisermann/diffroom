@@ -12,7 +12,7 @@ import { useSelectionPopover } from "../components/TextComments.tsx";
 import { openFinishDialog } from "../components/FinishDialog.tsx";
 import { focusRequest } from "../threadFocus.ts";
 import type { DiffFile } from "../../core/types.ts";
-import { anchorFile } from "../../core/anchor.ts";
+import { anchorFile, isFullComparison } from "../../core/anchor.ts";
 import { changeCount } from "../../core/diff.ts";
 import { ArrowDownIcon, ArrowUpIcon, SidebarIcon, SplitIcon, UnifiedIcon, XmarkIcon } from "../icons.tsx";
 
@@ -20,8 +20,8 @@ import { ArrowDownIcon, ArrowUpIcon, SidebarIcon, SplitIcon, UnifiedIcon, XmarkI
  * The whole diff of the round, GitHub-like, with a collapsible file tree on
  * the left, files marked as viewed, and keyboard navigation (see SHORTCUTS).
  * `?mode=split` switches the view, `?context=file` shows whole files instead
- * of the hunks and the lines around them; in an incremental round `?diff=full` shows
- * the whole change instead of the changes since the previous round.
+ * of the hunks and the lines around them; `?diff=round` limits an incremental
+ * round to changes since the previous round.
  */
 /** Shows where the keyboard has taken the reader: the nav marks of styles.css, hidden again by a press elsewhere. */
 const showNavMarks = () => document.documentElement.classList.add("nav-marks");
@@ -37,13 +37,16 @@ export function CodePage() {
   const setWholeFile = (on: boolean) => setParams({ context: on ? "file" : undefined });
   const incremental = () => review()?.round.kind === "incremental";
   /** What the toolbar's "Since round N | Whole change" asks for; the files follow once they have arrived. */
-  const wantWhole = () => incremental() && params.diff === "full";
+  const wantWhole = () => incremental() && params.diff !== "round";
   // The whole change is fetched when asked for. Until it has arrived the files on screen stay,
   // and then both swap at once: no empty list in between.
-  const shown = createMemo<{ whole: boolean; diff: DiffFile[] }>((prev) => {
+  const shown = createMemo<{ round?: string; whole: boolean; diff: DiffFile[] }>((prev) => {
+    const r = review();
     const want = wantWhole();
-    const diff = want ? review()?.fullDiff : review()?.diff;
-    return diff ? { whole: want, diff } : (prev ?? { whole: false, diff: [] });
+    const diff = want ? r?.fullDiff : r?.diff;
+    if (diff) return { round: r?.round.id, whole: want, diff };
+    if (prev && prev.round === r?.round.id) return prev;
+    return { whole: want, diff: [] };
   });
   const whole = () => shown().whole;
 
@@ -67,7 +70,7 @@ export function CodePage() {
     };
   };
   const threadCount = (path: string) =>
-    whole() ? 0 : (comments.state()?.threads ?? []).filter((t) => anchorFile(t.anchor) === path).length;
+    (comments.state()?.threads ?? []).filter((t) => anchorFile(t.anchor) === path && isFullComparison(t.anchor) === whole()).length;
 
   // Collapsed files: generated and viewed ones by default; toggling sets it explicitly.
   const [openState, setOpenState] = createStore<Record<string, boolean>>({});
@@ -368,19 +371,22 @@ export function CodePage() {
   // A `#file-…` link (from an aspect's snippet, or a reload) opens that file.
   createEffect(
     on(allFiles, (list) => {
-      const hash = decodeURIComponent(location.hash.slice(1));
+      const hash = location.hash.slice(1);
       const file = hash && list.find((f) => fileAnchor(f.path) === hash);
       if (file) requestAnimationFrame(() => select(file));
     }),
   );
 
-  // A thread being focused (threadFocus.ts) must be on the page: in the round's own diff,
+  // A thread being focused (threadFocus.ts) must be on the page in its comparison,
   // with its file open and not filtered out. The scrolling is done there once it renders.
   createEffect(() => {
     const thread = focusRequest();
-    const path = thread && anchorFile(thread.anchor);
+    if (!thread) return;
+    const path = anchorFile(thread.anchor);
     if (!path) return;
-    if (wantWhole()) return void setParams({ diff: undefined });
+    const full = isFullComparison(thread.anchor);
+    if (incremental() && wantWhole() !== full) return void setParams({ diff: full ? undefined : "round" });
+    if (whole() !== full) return;
     const file = allFiles().find((f) => f.path === path);
     if (!file) return;
     untrack(() => {
@@ -520,11 +526,11 @@ export function CodePage() {
                 </button>
               <Show when={incremental()}>
                 <div class="segmented">
-                  <button classList={{ active: !wantWhole() }} onClick={() => setParams({ diff: undefined })}>
-                    Since round {Number(r().round.since)}
-                  </button>
-                  <button classList={{ active: wantWhole() }} onClick={() => setParams({ diff: "full" })}>
+                  <button aria-pressed={wantWhole()} classList={{ active: wantWhole() }} onClick={() => setParams({ diff: undefined })}>
                     Whole change
+                  </button>
+                  <button aria-pressed={!wantWhole()} classList={{ active: !wantWhole() }} onClick={() => setParams({ diff: "round" })}>
+                    Since round {Number(r().round.since)}
                   </button>
                 </div>
               </Show>
@@ -565,9 +571,6 @@ export function CodePage() {
                 </button>
               </div>
             </div>
-            <Show when={whole()}>
-              <p class="muted code-note">The whole change as of this round. Comments are made on the changes since round {Number(r().round.since)}.</p>
-            </Show>
             <For each={files()} fallback={<p class="muted code-note">No files match the filter.</p>}>
               {(file) => (
                 <Diff

@@ -21,7 +21,9 @@ const composer = (page: Page) => page.locator(".line-composer");
 const selectionFrame = (page: Page) => page.locator(".line-frame:not(.hover)");
 
 async function openCode(page: Page, mex: Mex, query = "") {
-  await page.goto(`${mex.url}code${query}`);
+  const params = new URLSearchParams(query);
+  params.set("diff", "round");
+  await page.goto(`${mex.url}code?${params}`);
   await expect(file(page)).toBeVisible();
 }
 
@@ -216,6 +218,7 @@ test("the box stays when a thread of a round seen before has the id of the new o
   await expect(page.locator(".line-thread").first()).toBeVisible();
   await page.locator(".round-picker").selectOption("02");
   await expect(page).not.toHaveURL(/round=/);
+  await page.getByRole("button", { name: "Since round 1" }).click();
   await expect(page.locator(".line-thread")).toHaveCount(0);
   // The threads of the round get here before its diff: wait for the diff too (2 files, round 01 has 5),
   // or the click lands in round 01's file, which is thrown away when the diff arrives.

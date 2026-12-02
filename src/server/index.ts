@@ -11,7 +11,8 @@ import { highlightFile } from "../core/highlight.ts";
 import { MEDIA_DIR, MEDIA_URL } from "../core/aspect.ts";
 import { THREADS_FILE } from "../core/threads.ts";
 import { VIEWED_FILE, readViewed, setViewedLines, setViewed } from "../core/viewed.ts";
-import { parseAnchor } from "../core/anchor.ts";
+import { isFullComparison, parseAnchor, rangeStart } from "../core/anchor.ts";
+import { layoutSlots } from "../core/expand.ts";
 import type { Anchor, Draft, InRound, Review, Source, Thread, ThreadsState } from "../core/types.ts";
 import { Comments, HttpError } from "./comments.ts";
 import { Answerer } from "./answerer.ts";
@@ -123,6 +124,12 @@ export async function startServer(opts: ServerOptions): Promise<ServerInfo> {
   let shownAgentState = agentState();
   /** "Finish review" was pressed: when, and whether a `mex wait` has taken the event. */
   let finish: { at: number; taken: boolean } | null = null;
+  const writableRound = (expected: unknown) => {
+    const round = latest();
+    if (expected !== round) throw new HttpError(409, "The review round changed. Open the latest round and try again.");
+    if (finish) throw new HttpError(409, "This review is finished.");
+    return round;
+  };
   setInterval(() => {
     const now = agentState();
     // The agent that would run `mex stop` has exited, or never came for the event. Looked at
@@ -162,24 +169,42 @@ export async function startServer(opts: ServerOptions): Promise<ServerInfo> {
         return json(res, { ...own, round, agentConnected: live().agentConnected(), agent: agentState(), finishTaken: !!finish?.taken, finished: live().state().finished, readOnly } satisfies ThreadsState);
       }
       if (route === "POST /api/threads") {
-        const body = await readJson<{ anchor: unknown; text: string }>(req);
+        const body = await readJson<{ anchor: unknown; text: string; round: unknown }>(req);
         let anchor: Anchor;
         try {
           anchor = parseAnchor(body.anchor);
         } catch (err) {
           throw new HttpError(400, (err as Error).message);
         }
-        const round = latest();
+        const round = writableRound(body.round);
+        if (anchor.kind === "file" || anchor.kind === "line") {
+          const full = isFullComparison(anchor);
+          const review = await state.get(round, full);
+          const diff = full ? review.fullDiff : review.diff;
+          const file = diff?.find((f) => f.path === anchor.file);
+          if (!file) throw new HttpError(400, "The file is not in this comparison.");
+          if (anchor.kind === "line") {
+            const { slots } = layoutSlots(file);
+            const position = ({ side, line }: { side: "old" | "new"; line: number }) => slots.findIndex(({ line: row, n }) =>
+              side === "old" ? row?.kind === "del" && row.oldNumber === line : (row ? row.newNumber : n) === line,
+            );
+            const first = position(rangeStart(anchor));
+            const last = position(anchor);
+            if (first < 0 || last < first) throw new HttpError(400, "The line or range is not in this comparison.");
+          }
+          writableRound(round);
+        }
         return json(res, { ...commentsOf(round).comment(requireText(body.text), { anchor }), round } satisfies InRound<Thread>);
       }
       if (req.method === "POST" && threadMatch) {
         const id = Number(threadMatch[1]);
-        const body = await readJson<{ text: string }>(req);
+        const body = await readJson<{ text: string; round: unknown }>(req);
+        const round = commentsOf(writableRound(body.round));
         if (threadMatch[2] === "answer") agent.work();
         const thread =
           threadMatch[2] === "messages"
-            ? live().comment(requireText(body.text), { threadId: id })
-            : live().answer(id, requireText(body.text));
+            ? round.comment(requireText(body.text), { threadId: id })
+            : round.answer(id, requireText(body.text));
         return json(res, thread);
       }
       if (route === "GET /api/viewed") return json(res, readViewed(path.join(opts.reviewDir, roundParam(url))));
@@ -216,9 +241,10 @@ export async function startServer(opts: ServerOptions): Promise<ServerInfo> {
       }
       if (route === "GET /api/wait") {
         const timeout = Number(url.searchParams.get("timeout") ?? 50_000);
-        const comments = live();
+        const round = latest();
+        const comments = commentsOf(round);
         // The agent has written the aspects and listens: the answerer gets a session that knows them.
-        answerer?.warm(latest());
+        answerer?.warm(round);
         const gone = new AbortController();
         res.on("close", () => gone.abort());
         const event = await comments.wait(timeout, gone.signal);
@@ -227,6 +253,10 @@ export async function startServer(opts: ServerOptions): Promise<ServerInfo> {
         if (event.type === "finished" && finish && !finish.taken) {
           finish.taken = true;
           sse.broadcast("threads", {});
+        }
+        if (event.type === "comment") {
+          const patch = isFullComparison(event.anchor) ? path.join(opts.reviewDir, round, "full.patch") : undefined;
+          return json(res, { ...event, round, patch });
         }
         return json(res, event);
       }

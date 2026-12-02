@@ -61,6 +61,32 @@ test("parses quoted paths in git headers", () => {
   assert.equal(f.hunks[0].lines.length, 2);
 });
 
+test("keeps exact paths for changes with spaces, quoted renames, and copies", () => {
+  const files = parseDiff([
+    "diff --git a/docs b/raw file.png b/docs b/raw file.png",
+    "index 1111111..2222222 100644",
+    "Binary files a/docs b/raw file.png and b/docs b/raw file.png differ",
+    'diff --git "a/caf\\303\\251" "b/caf\\303\\251 notes"',
+    "similarity index 100%",
+    'rename from "caf\\303\\251"',
+    'rename to "caf\\303\\251 notes"',
+    "diff --git a/a b/file b/a b/copied file",
+    "similarity index 100%",
+    "copy from a b/file",
+    "copy to a b/copied file",
+    "diff --git a/mode change b/mode change",
+    "old mode 100644",
+    "new mode 100755",
+    "",
+  ].join("\n"));
+  assert.deepEqual(files.map((file) => [file.status, file.oldPath, file.path, file.binary]), [
+    ["modified", "docs b/raw file.png", "docs b/raw file.png", true],
+    ["renamed", "café", "café notes", false],
+    ["copied", "a b/file", "a b/copied file", false],
+    ["modified", "mode change", "mode change", false],
+  ]);
+});
+
 test("parses @diff references", () => {
   assert.deepEqual(parseDiffRef("src/a.ts"), { path: "src/a.ts" });
   assert.deepEqual(parseDiffRef("src/a.ts:12"), { path: "src/a.ts", from: 12, to: 12 });

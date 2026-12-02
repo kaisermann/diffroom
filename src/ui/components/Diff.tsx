@@ -16,7 +16,8 @@ export type DiffMode = "unified" | "split";
 
 /** Element id of a file on the Code page, used for `#` links from embedded snippets. */
 export function fileAnchor(path: string): string {
-  return "file-" + path.replace(/[^a-zA-Z0-9]+/g, "-");
+  // Use a marker the browser will not decode when it follows the fragment.
+  return "file-" + encodeURIComponent(path).replaceAll("%", ":");
 }
 
 /**
@@ -24,8 +25,8 @@ export function fileAnchor(path: string): string {
  * generated files collapsed by default) and inside aspect details
  * (`embedded`: only the referenced hunks, always open, links to the Code page).
  * Both expand GitHub-style; a snippet expands within the full file's diff.
- * `wholeChange`: a file of an incremental round's whole change, which takes
- * no comments (they are anchored to the round's own diff).
+ * `wholeChange`: a file of an incremental round's complete comparison. Its
+ * source and comments belong to that comparison.
  * `open`/`onToggle` let the Code page control collapsing; `actions` go to the
  * right end of the header. `wholeFile`: show every line of the file, not just
  * the hunks and their context (when the file's new version is available).
@@ -96,7 +97,7 @@ export function Diff(props: {
           </Show>
         </span>
         <span class="diff-path">
-          <Show when={props.file.status === "renamed"}>
+          <Show when={props.file.status === "renamed" || props.file.status === "copied"}>
             <span class="muted">{props.file.oldPath} → </span>
           </Show>
           {props.file.path}
@@ -111,8 +112,8 @@ export function Diff(props: {
           <span class="add">+{props.file.additions}</span> <span class="del">−{props.file.deletions}</span>
         </span>
         <Show when={props.embedded}>
-          <A class="diff-open" href={review.link(`/code#${fileAnchor(props.file.path)}`)}>
-            Open in Code
+          <A class="diff-open" href={review.link(`/code${review()?.round.kind === "incremental" ? "?diff=round" : ""}#${fileAnchor(props.file.path)}`)}>
+            Open in Changes
           </A>
         </Show>
         <Show when={fc.canComment() || props.actions}>
@@ -157,8 +158,8 @@ export function Diff(props: {
             <Show when={expansion.error()?.action === "whole" && expansion.error()}>
               {(e) => <div class="diff-note error">{e().message}</div>}
             </Show>
-            <Show when={mode() === "unified"} fallback={<SplitTable file={props.file} blocks={expansion.blocks()} expansion={expansion} marks={marks} noComments={props.wholeChange} />}>
-              <UnifiedTable file={props.file} blocks={expansion.blocks()} expansion={expansion} marks={marks} noComments={props.wholeChange} />
+            <Show when={mode() === "unified"} fallback={<SplitTable file={props.file} blocks={expansion.blocks()} expansion={expansion} marks={marks} wholeChange={props.wholeChange} />}>
+              <UnifiedTable file={props.file} blocks={expansion.blocks()} expansion={expansion} marks={marks} wholeChange={props.wholeChange} />
             </Show>
           </Show>
         </div>
@@ -325,21 +326,22 @@ function headerHunk(lines: DiffLine[], hunk: Hunk | null): Hunk {
 type Expansion = ReturnType<typeof useExpansion>;
 
 /** Threads on the file as a whole and their composer, opened from the file header. */
-function useFileComments(file: () => string, disabled: () => boolean) {
+function useFileComments(file: () => string, wholeChange: () => boolean) {
   const comments = useComments();
+  const comparison = () => wholeChange() ? "full" as const : undefined;
   const [composing, setComposing] = createSignal(false);
   // The comment being written; once sent it is a thread, and the next comment gets a new one.
   const [pending, setPending] = createSignal(comments.newConversation());
-  const conversations = createMemo(() => (disabled() ? [] : comments.conversations(comments.fileThreads(file()), composing() ? pending() : undefined)));
+  const conversations = createMemo(() => comments.conversations(comments.fileThreads(file(), comparison()), composing() ? pending() : undefined));
   return {
     /** The threads, then the comment being written. */
     conversations,
-    canComment: () => !disabled() && !comments.readOnly(),
+    canComment: () => !comments.readOnly(),
     composing,
     compose: () => setComposing(true),
     cancel: () => setComposing(false),
     start: async (text: string) => {
-      await comments.start({ kind: "file", file: file() }, text, pending());
+      await comments.start({ kind: "file", file: file(), comparison: comparison() }, text, pending());
       setComposing(false);
       setPending(comments.newConversation());
     },
@@ -355,7 +357,7 @@ type Selection = { from: DiffLine; to: DiffLine };
  * Comment state shared by both table layouts: existing threads per line, the
  * lines being commented on, and the lines of the thread under the pointer.
  * `lines` are the shown lines in the unified diff's order, which is the order
- * of a range. `disabled`: no threads and no new comments.
+ * of a range.
  *
  * A comment starts in the line-number gutter: a click selects a line,
  * dragging selects a range, and shift+click extends the current selection.
@@ -364,10 +366,11 @@ type Selection = { from: DiffLine; to: DiffLine };
  * and only the selection being dragged (`live`) changes, so no rows move
  * under the pointer.
  */
-function useLineComments(file: () => DiffFile, lines: () => DiffLine[], disabled: () => boolean) {
+function useLineComments(file: () => DiffFile, lines: () => DiffLine[], wholeChange: () => boolean) {
   const comments = useComments();
-  const threads = createMemo(() => (disabled() ? new Map<string, Thread[]>() : comments.lineThreads(file().path)));
-  const anchorOf = (line: DiffLine): LineAnchor => ({ kind: "line", file: file().path, ...lineOf(line) });
+  const comparison = () => wholeChange() ? "full" as const : undefined;
+  const threads = createMemo(() => comments.lineThreads(file().path, comparison()));
+  const anchorOf = (line: DiffLine): LineAnchor => ({ kind: "line", file: file().path, comparison: comparison(), ...lineOf(line) });
   const keyOf = (line: DiffLine) => lineKey(anchorOf(line));
   const order = createMemo(() => new Map(lines().map((l, i) => [keyOf(l), i])));
   const byKey = createMemo(() => new Map(lines().map((l) => [keyOf(l), l])));
@@ -447,7 +450,7 @@ function useLineComments(file: () => DiffFile, lines: () => DiffLine[], disabled
   return {
     anchorOf,
     keyOf,
-    canComment: () => !disabled() && !comments.readOnly(),
+    canComment: () => !comments.readOnly(),
     setHost: (el: HTMLElement) => (host = el),
     /** The shown line with this `data-line-key`. */
     lineOf: (key: string) => byKey().get(key),
@@ -456,7 +459,7 @@ function useLineComments(file: () => DiffFile, lines: () => DiffLine[], disabled
     conversationsOf: (line: DiffLine) => comments.conversations(threads().get(keyOf(line)) ?? [], composed()?.last === line ? pending() : undefined),
     /** Pointer down in a line's gutter: starts a selection there, or extends the current one with shift. */
     press: (e: PointerEvent, line: DiffLine) => {
-      if (e.button !== 0 || disabled() || comments.readOnly()) return;
+      if (e.button !== 0 || comments.readOnly()) return;
       // No text selection, and no focus jump, while dragging over the lines.
       e.preventDefault();
       begin(line, e.shiftKey);
@@ -500,8 +503,8 @@ function useLineComments(file: () => DiffFile, lines: () => DiffLine[], disabled
 
 type LineComments = ReturnType<typeof useLineComments>;
 
-function UnifiedTable(props: { file: DiffFile; blocks: Block[]; expansion: Expansion; marks: Marks; noComments?: boolean }) {
-  const lc = useLineComments(() => props.file, () => shownLines(props.blocks), () => !!props.noComments);
+function UnifiedTable(props: { file: DiffFile; blocks: Block[]; expansion: Expansion; marks: Marks; wholeChange?: boolean }) {
+  const lc = useLineComments(() => props.file, () => shownLines(props.blocks), () => !!props.wholeChange);
   const chunks = createMemo(() =>
     chunked(props.blocks, (lines, first) => lines.map((line, i): [UnifiedRow, number] => [unifiedRow(line), first + i])),
   );
@@ -542,8 +545,8 @@ function UnifiedTable(props: { file: DiffFile; blocks: Block[]; expansion: Expan
   );
 }
 
-function SplitTable(props: { file: DiffFile; blocks: Block[]; expansion: Expansion; marks: Marks; noComments?: boolean }) {
-  const lc = useLineComments(() => props.file, () => shownLines(props.blocks), () => !!props.noComments);
+function SplitTable(props: { file: DiffFile; blocks: Block[]; expansion: Expansion; marks: Marks; wholeChange?: boolean }) {
+  const lc = useLineComments(() => props.file, () => shownLines(props.blocks), () => !!props.wholeChange);
   const key = (line: DiffLine | null) => (line ? lc.keyOf(line) : undefined);
   const press = (e: PointerEvent, line: DiffLine | null) => line && lc.press(e, line);
   const chunks = createMemo(() =>

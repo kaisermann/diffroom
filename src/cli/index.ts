@@ -31,7 +31,7 @@ const USAGE = `Usage:
                                             shown as they are written (model: $MEX_ANSWER_MODEL, default the agent's
                                             own); \`mex wait\` gets a comment only when that session fails
   mex wait  [--timeout <seconds>]           print the next UI event as JSON (or {"type":"timeout"})
-  mex answer <thread-id> [text]             reply to a comment thread (text from the argument or stdin)
+  mex answer <round/id> [text]              reply to the thread from mex wait (text from the argument or stdin)
   mex threads [--round NN]                  print the comments of a round (default: the latest) as markdown
   mex stop  [--review <dir>]
   mex customize                             copy the built-in prompts to .mex/ for editing
@@ -329,7 +329,11 @@ async function wait(args: string[]) {
   });
   const info = await requireServer(values.review);
   const res = await fetch(`${info.url}api/wait?timeout=${Number(values.timeout) * 1000}`);
-  console.log(JSON.stringify(await res.json()));
+  const event = await res.json();
+  if (event.type === "comment") {
+    const { round, id, ...comment } = event;
+    console.log(JSON.stringify({ ...comment, id: `${round}/${id}` }));
+  } else console.log(JSON.stringify(event));
 }
 
 async function answer(args: string[]) {
@@ -338,18 +342,20 @@ async function answer(args: string[]) {
     options: { review: { type: "string" } },
     allowPositionals: true,
   });
-  const [id, ...rest] = positionals;
-  if (!id || !/^\d+$/.test(id)) fail("mex answer: thread id is required");
+  const [thread, ...rest] = positionals;
+  const ref = thread?.match(/^(\d+)\/(\d+)$/);
+  if (!ref) fail("mex answer: use the round/id from mex wait");
+  const [, round, id] = ref;
   const text = rest.length > 0 ? rest.join(" ") : await readStdin();
   if (!text.trim()) fail("mex answer: empty text");
   const info = await requireServer(values.review);
   const res = await fetch(`${info.url}api/threads/${id}/answer`, {
     method: "POST",
     headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ text }),
+    body: JSON.stringify({ text, round }),
   });
   if (!res.ok) fail(`mex answer: ${(await res.json()).error ?? res.status}`);
-  console.log(`mex: answered thread ${id}`);
+  console.log(`mex: answered thread ${thread}`);
 }
 
 async function requireServer(review: string | undefined): Promise<ServerInfo> {

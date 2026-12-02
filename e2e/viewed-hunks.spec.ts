@@ -28,7 +28,7 @@ test("a hunk viewed in a snippet is marked on the Code page, and the other way r
   await expect(line(page, "new:13")).toHaveClass(/\bviewed\b/);
 
   // The Code page shows the whole hunk: the part read in the snippet is marked, the hunk stays open.
-  await page.goto(`${mex.url}code`);
+  await page.goto(`${mex.url}code?diff=round`);
   await expect(line(page, "new:13")).toHaveClass(/\bviewed\b/);
   await expect(line(page, "old:12")).toHaveClass(/\bviewed\b/);
   await expect(line(page, "new:6")).not.toHaveClass(/\bviewed\b/);
@@ -48,7 +48,7 @@ test("a hunk viewed in a snippet is marked on the Code page, and the other way r
 
   await saved(page, () => hunkViewed(page).uncheck());
   await expect(line(page, "new:6")).not.toHaveClass(/\bviewed\b/);
-  await page.goto(`${mex.url}code?mode=split`);
+  await page.goto(`${mex.url}code?diff=round&mode=split`);
   await expect(hunkViewed(page)).toHaveJSProperty("indeterminate", true);
   await expect(file(page).locator("tr.line.viewed")).toHaveCount(1); // lines 12 -> 13, side by side
 });
@@ -63,7 +63,7 @@ test("a file with every hunk viewed counts as viewed", async ({ page, mex }) => 
   await expect(line(page, "new:6")).toHaveClass(/\bviewed\b/);
 
   // On the Code page the file is viewed: counted, ticked in the tree, collapsed.
-  await page.goto(`${mex.url}code`);
+  await page.goto(`${mex.url}code?diff=round`);
   await expect(fileViewed(page)).toBeChecked();
   await expect(page.getByText("1 / 2 viewed").first()).toBeVisible();
   await expect(page.locator(".tree-file.viewed")).toHaveCount(1);
@@ -110,6 +110,7 @@ test("marks made after switching rounds are kept under the files of the round sh
   await page.goto(`${mex.url}code?round=01`);
   await expect(page.locator("section.diff")).toHaveCount(5);
   await page.locator(".round-picker").selectOption("02");
+  await page.getByRole("button", { name: "Since round 1" }).click();
   await expect(page.locator("section.diff")).toHaveCount(2);
 
   await saved(page, () => hunkViewed(page).click());

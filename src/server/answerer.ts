@@ -1,5 +1,6 @@
 import { appendFileSync, existsSync, readFileSync, readdirSync } from "node:fs";
 import path from "node:path";
+import { isFullComparison } from "../core/anchor.ts";
 import { loadDecisions } from "../core/decisions.ts";
 import type { CommentEvent } from "../core/types.ts";
 import type { Comments } from "./comments.ts";
@@ -197,7 +198,7 @@ const INSTRUCTIONS = `You answer a reviewer's questions about a code change. The
 
 The first message is the review: the change and its explanation. Each message after it is one comment, as JSON: {"id","anchor","text","history"}. \`anchor\` is one of: lines of the diff ({"kind":"line","file","side","line"}; \`side\` is \`old\` for deleted lines, \`new\` otherwise; a range of lines also has \`startSide\` and \`startLine\` and runs from there to \`side\`/\`line\` in the order of the unified diff, so it may start in deleted lines and end in added ones - read the whole range), a file as a whole ({"kind":"file","file"}), a passage of the explanation ({"kind":"text","aspect","quote"}), or a logged decision ({"kind":"decision","decision","question"}: the decision as a whole, or with \`quote\` that passage of it; such a comment also has \`decision\`, the logged decision in full: what was decided, why, the options not taken, the files it shaped). \`history\` holds the earlier messages of the same thread, and \`changes\`, when there are any, the changes to the code this thread has noted so far, each with its \`id\` (see below).
 
-Your whole reply is shown to the reviewer as the answer, as it is written. So write only the answer, in markdown: no preamble, nothing about what you are about to do. Answer from the review you were given when it is enough; look into the files only when the question needs it, and write nothing before you have looked. Answer concretely. Keep the answer short: three to five sentences, under 600 characters, unless the question asks for detail.
+Your whole reply is shown to the reviewer as the answer, as it is written. So write only the answer, in markdown: no preamble, nothing about what you are about to do. If the comment includes a \`patch\` path, read the anchor's file or lines in that patch; it is the comparison the reviewer saw. Otherwise answer from the review you were given when it is enough. Write nothing before you have looked. Answer concretely. Keep the answer short: three to five sentences, under 600 characters, unless the question asks for detail.
 
 The reviewer may ask for a change to the code: "rename this", "this should also handle X", "let's drop it". Do not make it: changes are made after the review, by the agent that wrote the code, from the final note the reviewer sends when the review is finished. Say in a sentence what would change and that it is noted for the final note, then end the reply with a line of its own for each change asked for:
 
@@ -250,7 +251,8 @@ async function decisionLog(reviewDir: string, round: string): Promise<string> {
 /** A comment as the session gets it. One on a decision carries the decision in full: the review lists the decisions in a line each. */
 async function question(reviewDir: string, round: string, event: CommentEvent): Promise<string> {
   const { id, anchor, text, history, changes } = event;
-  return JSON.stringify({ id, anchor, text, history, changes, ...(anchor.kind === "decision" ? { decision: await loggedDecision(reviewDir, round, anchor.decision) } : {}) });
+  const patch = isFullComparison(anchor) ? path.join(reviewDir, round, "full.patch") : undefined;
+  return JSON.stringify({ id, anchor, text, history, changes, patch, ...(anchor.kind === "decision" ? { decision: await loggedDecision(reviewDir, round, anchor.decision) } : {}) });
 }
 
 /** The decision with this id as it was logged; undefined when the log no longer has it (the anchor still tells its question). */

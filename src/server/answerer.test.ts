@@ -65,6 +65,16 @@ test("a comment on a logged decision carries the decision in full", async () => 
   assert.equal("decision" in second, false);
 });
 
+test("a comment on the whole change gives the answerer its patch", async () => {
+  const { roundDir, comments, asked, answered } = await setup(async (text) => (text.includes("THE DIFF") ? "ready" : "answer"));
+  const full = { ...anchor, comparison: "full" } as const;
+  comments.comment("What did this line replace?", { anchor: full });
+  await answered();
+  const question = JSON.parse(asked[0][1]);
+  assert.deepEqual(question.anchor, full);
+  assert.equal(question.patch, path.join(roundDir, "full.patch"));
+});
+
 test("what the session does before it writes is shown in the thread", async () => {
   const { comments, answered } = await setup(async (text, _onText, onActivity) => {
     if (text.includes("THE DIFF")) return "ready";

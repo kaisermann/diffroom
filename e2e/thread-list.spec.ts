@@ -1,3 +1,6 @@
+import { execFileSync } from "node:child_process";
+import { cp } from "node:fs/promises";
+import path from "node:path";
 import type { Page } from "@playwright/test";
 import { expect, test, type Mex } from "./fixtures.ts";
 import type { Anchor } from "../src/core/types.ts";
@@ -15,7 +18,7 @@ const popup = (page: Page) => page.locator(".threads-popup");
 const thread = (page: Page, id: number) => page.locator(`[data-thread-id="${id}"]`);
 
 async function comment(mex: Mex, anchor: Anchor, text: string) {
-  const res = await fetch(`${mex.url}api/threads`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ anchor, text }) });
+  const res = await fetch(`${mex.url}api/threads`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ anchor, text, round: "02" }) });
   expect(res.ok).toBe(true);
 }
 
@@ -77,9 +80,67 @@ test("focusing a thread uncovers its file: collapsed, filtered out, in the whole
 
   await menu(page).click();
   await popup(page).locator(".threads-item").click();
-  await expect(page).not.toHaveURL(/diff=full/);
+  await expect(page).toHaveURL(/diff=round/);
   await expect(section.locator(".file-threads .thread")).toBeInViewport({ ratio: 1 });
   await expect(section.locator(".file-threads")).toContainText("Is this row still used anywhere else?");
+});
+
+test("the full diff has its own file and line conversations and sends the bot the full patch", async ({ page, mex }) => {
+  const file = "src/ui/OrderRow.tsx";
+  await comment(mex, { kind: "line", file, side: "old", line: 12 }, "Incremental question");
+  await page.goto(`${mex.url}code`);
+  const migration = page.locator('section.diff[data-path="db/migrations/20240501_add_order_status.sql"]');
+  await migration.getByRole("button", { name: "Comment on file" }).click();
+  await migration.locator(".file-threads textarea").fill("Why a migration?");
+  await migration.locator(".file-threads").getByRole("button", { name: "Comment", exact: true }).click();
+  await expect(migration.locator(".message.user")).toContainText("Why a migration?");
+
+  const row = page.locator(`section.diff[data-path="${file}"] tr[data-line-key="old:7"]`);
+  await row.locator("td.num").first().click();
+  await page.locator(".line-composer textarea").fill("Why remove this row value?");
+  await page.locator(".line-composer").getByRole("button", { name: "Comment" }).click();
+  const lineThread = row.locator("xpath=following-sibling::tr[1]");
+  await expect(lineThread.locator(".message.user")).toContainText("Why remove this row value?");
+  await expect(page.getByText("Incremental question")).toHaveCount(0);
+
+  const mexCli = (...args: string[]) => execFileSync(process.execPath, ["dist/cli.js", ...args, "--review", mex.dir], { encoding: "utf8" });
+  const poll = () => JSON.parse(mexCli("wait", "--timeout", "1"));
+  expect(poll().text).toBe("Incremental question");
+  const fileEvent = poll();
+  expect(fileEvent.anchor).toEqual({ kind: "file", file: "db/migrations/20240501_add_order_status.sql", comparison: "full" });
+  const event = poll();
+  expect(event.anchor).toEqual({ kind: "line", file, side: "old", line: 7, comparison: "full" });
+  expect(event.patch).toBe(path.join(mex.dir, "02", "full.patch"));
+  mexCli("answer", event.id, "The new value is formatted to two decimal places.");
+  await expect(lineThread).toContainText("The new value is formatted to two decimal places.");
+
+  await page.getByRole("button", { name: "Since round 1" }).click();
+  const incrementalRow = page.locator(`section.diff[data-path="${file}"] tr[data-line-key="old:12"]`);
+  await expect(incrementalRow.locator("xpath=following-sibling::tr[1]")).toContainText("Incremental question");
+  await expect(page.getByText("Why remove this row value?")).toHaveCount(0);
+  await menu(page).click();
+  await popup(page).getByRole("menuitem", { name: /Why remove this row value/ }).click();
+  await expect(lineThread.locator(".thread")).toBeInViewport();
+});
+
+test("thread writes cannot target a round that has become historical", async ({ mex }) => {
+  const anchor = { kind: "file", file: "src/ui/OrderRow.tsx" } as const;
+  await comment(mex, anchor, "In round two");
+  const [thread] = await mex.threads();
+  await cp(path.join(mex.dir, "02"), path.join(mex.dir, "03"), { recursive: true });
+
+  for (const [endpoint, body] of [
+    ["threads", { anchor, text: "Stale comment" }],
+    [`threads/${thread.id}/answer`, { text: "Stale answer" }],
+  ] as const) {
+    const response = await fetch(`${mex.url}api/${endpoint}`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ ...body, round: "02" }),
+    });
+    expect(response.status).toBe(409);
+  }
+  expect((await mex.threads())[0].messages).toEqual(thread.messages);
 });
 
 test("Finish review holds the threads in a collapsed block and leads to them", async ({ page, mex }) => {
@@ -98,7 +159,7 @@ test("Finish review holds the threads in a collapsed block and leads to them", a
 
   await dialog.locator(".threads-full-item").first().getByRole("button", { name: "Show in the review" }).click();
   await expect(dialog).toHaveCount(0);
-  await expect(page).toHaveURL(/\/code$/);
+  await expect(page).toHaveURL(/\/code\?diff=round$/);
   await expect(page.locator("[data-thread-id]", { hasText: "Why a doc comment here?" })).toBeInViewport({ ratio: 1 });
 
   // The note written so far is still there.
@@ -108,7 +169,7 @@ test("Finish review holds the threads in a collapsed block and leads to them", a
 
 test("Finish review drafts the note from the changes asked for in the conversations", async ({ page, mex }) => {
   const answer = async (id: number, text: string) => {
-    const res = await fetch(`${mex.url}api/threads/${id}/answer`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ text }) });
+    const res = await fetch(`${mex.url}api/threads/${id}/answer`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ text, round: "02" }) });
     expect(res.ok).toBe(true);
   };
   await comment(mex, { kind: "line", file: "src/api/orders.ts", side: "new", line: 24 }, "Drop this doc comment.");
@@ -118,7 +179,7 @@ test("Finish review drafts the note from the changes asked for in the conversati
   await answer(second.id, "Only in the orders table.");
 
   // The thread shows what was noted, without the line that noted it.
-  await page.goto(`${mex.url}code`);
+  await page.goto(`${mex.url}code?diff=round`);
   await expect(thread(page, first.id)).toContainText("Remove the doc comment above `listOrders`");
   await expect(thread(page, first.id)).not.toContainText("@change");
 

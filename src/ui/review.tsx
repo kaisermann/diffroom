@@ -4,7 +4,7 @@
 // the latest (live) round is shown.
 
 import { createContext, useContext, type JSX } from "solid-js";
-import { useSearchParams } from "@solidjs/router";
+import { useLocation, useSearchParams } from "@solidjs/router";
 import type { Review } from "../core/types.ts";
 import { createLiveStore } from "./events.ts";
 
@@ -22,11 +22,12 @@ export interface ReviewApi {
 const ReviewContext = createContext<ReviewApi>();
 
 export function ReviewProvider(props: { children: JSX.Element }) {
+  const route = useLocation();
   const [params] = useSearchParams<{ round?: string; diff?: string }>();
   const url = () => {
     const q = new URLSearchParams();
     if (params.round) q.set("round", params.round);
-    if (params.diff === "full") q.set("full", "1");
+    if (route.pathname === "/code" && params.diff !== "round") q.set("full", "1");
     return `/api/review?${q}`;
   };
   const store = createLiveStore<Review>(url, "reload", "id");

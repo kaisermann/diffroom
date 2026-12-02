@@ -17,13 +17,13 @@ const viewed = (page: Page, path: string) => file(page, path).locator(".diff-act
 const current = (page: Page) => page.locator("section.diff:has(tr.chg-focus)");
 
 /** Opens the Code page and waits for the diff: a key pressed before it is rendered has nothing to step through. */
-async function openCode(page: Page, mex: Mex, query = "") {
+async function openCode(page: Page, mex: Mex, query = "?diff=round") {
   await page.goto(`${mex.url}code${query}`);
   await expect(page.locator("section.diff").first()).toBeVisible();
 }
 
 async function comment(mex: Mex, anchor: Anchor, text: string) {
-  const res = await fetch(`${mex.url}api/threads`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ anchor, text }) });
+  const res = await fetch(`${mex.url}api/threads`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ anchor, text, round: "02" }) });
   expect(res.ok).toBe(true);
 }
 
@@ -267,12 +267,16 @@ test("a slight scroll after the first step leaves the reader at that change", as
 
 test("the counter follows the page when it changes without a scroll", async ({ page, mex }) => {
   await openWhole(page, mex);
-  await wheel(page, 30);
-  await expect(position(page)).toHaveText("change – of 12");
-  // The lines loaded above the first change push nothing here; the ones of the view do: the change goes up past the line.
-  await page.getByRole("button", { name: "Whole file" }).click();
-  await expect(page.locator('tr.line[data-line-key="new:1"]').first()).toBeAttached();
+  await page.keyboard.press("j");
+  await page.keyboard.press("j");
+  await expect(position(page)).toHaveText("change 2 of 12");
+  await wheel(page, -10);
   await expect(position(page)).toHaveText("change 1 of 12");
+  // Whole file removes the hunk headers, so the second change moves above the reading line.
+  const scroll = await page.evaluate(() => window.scrollY);
+  await page.getByRole("button", { name: "Whole file" }).click();
+  await expect(position(page)).toHaveText("change 2 of 12");
+  expect(await page.evaluate(() => window.scrollY)).toBe(scroll);
 });
 
 // Closing files.
