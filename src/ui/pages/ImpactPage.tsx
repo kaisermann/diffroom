@@ -94,7 +94,7 @@ function ImpactNotebook(props: { report: ImpactReport; round: RoundInfo }) {
         </details>
         <Show when={props.report.relationships.length} fallback={<p>No relationships found in the sources searched.</p>}>
           <details open={!props.report.notebook}>
-            <summary>All inspected relationships · {props.report.relationships.length}</summary>
+            <summary>Evidence index · {props.report.relationships.length} {props.report.relationships.length === 1 ? "finding" : "findings"}</summary>
             <ul class="impact-systems">
               <For each={props.report.relationships}>{(finding) => <ImpactSystem finding={finding} />}</For>
             </ul>
