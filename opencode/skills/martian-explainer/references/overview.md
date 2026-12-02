@@ -45,6 +45,7 @@ For Mermaid, put raw diagram text in `source`, without code fences, frontmatter,
 
 For a notebook, add an optional one-sentence `intro` and one to six ordered `sections`. Each section has a `title`, an optional `note`, and one of these kinds:
 
+- `concept-map`: set `nodes` to the same array as in a standalone concept map. Use it where the reviewer needs to get oriented before going deeper.
 - `diagram`: set `mermaid` to the same object as above. Add another diagram section when it answers a different question.
 - `example`: write a short `prompt` for the choice and two to five `cases` with distinct `label`s. The first is selected initially. Each case has a `result`, one to six ordered `steps`, and supporting `files` from `diff.patch`. The browser displays the authored cases; the report contains data only.
 - `pending`: reserve a section by title while writing it. Publish the outline first when the work will take time, then resubmit the complete notebook snapshot whenever a section is ready. Keep existing sections in the snapshot; replace the pending entry in place. Remove a placeholder if you decide its section isn't needed. Reuse the same patch hash unless the round’s diff changes.
@@ -58,6 +59,14 @@ Open the review before writing the notebook so the reviewer can use Changes imme
     "title": "Cancelling a pending order",
     "intro": "The order row asks for confirmation before it sends a cancellation request.",
     "sections": [
+      {
+        "kind": "concept-map",
+        "title": "Which parts own cancellation?",
+        "nodes": [
+          { "name": "Order row", "note": "Owns confirmation and feedback.", "changed": true, "file": "src/ui/OrderRow.tsx" },
+          { "name": "Orders API", "note": "Owns the update.", "changed": true, "file": "src/api/orders.ts", "fromPrevious": "requests cancellation from" }
+        ]
+      },
       {
         "kind": "example",
         "title": "What happens at confirmation?",

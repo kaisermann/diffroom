@@ -7,7 +7,7 @@ Start with a review question and the evidence you have. If one sentence answers 
 | Get oriented: see which concepts changed and how the neighboring parts connect. | A short concept map (`nodes`). Name responsibilities or concepts, then link the changed ones to the patch. Use the file footprint for a straightforward inventory. |
 | Understand a boundary, sequence, branch, or lifecycle that would be hard to reconstruct from prose. | A Mermaid diagram. Give it one question and keep its scope at the level needed to answer it. |
 | Find out what changes when one input, starting state, or assumption varies. | An interactive example. Give the reader an ordinary case by default, then offer contrasting cases that reveal a real branch, limit, or consequence. |
-| Understand several distinct questions about one change. | A Home notebook (`sections`). Lead with the change or useful default case, then move from orientation to detail. Add another section only if it answers a new question. |
+| Understand several distinct questions about one change. | A Home notebook (`sections`). Mix concept maps, Mermaid diagrams, and interactive examples in reading order. Lead with the change or useful default case, then move from orientation to detail. Add another section only if it answers a new question. |
 | Compare exact outcomes or the same scenario before and after the patch. | A small table or matched pair in Review. Keep inputs, labels, and capture point comparable. Use a chart only when a measured pattern or magnitude is the point; name the units and conditions. |
 
 ## Diagrams
