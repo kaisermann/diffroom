@@ -39,3 +39,58 @@ test("paths that look alike open distinct files and survive reload", async ({ pa
   await expect(target).toHaveAttribute("data-path", paths[1]);
   await expect(target).toBeInViewport({ ratio: 1 });
 });
+
+test("role and status filters scope the bulk actions to matching files", async ({ page, mex }) => {
+  const added = "tests/orders.test.ts";
+  const modified = "tests/payments.test.ts";
+  const fixture = "tests/fixtures/orders.json";
+  const extra = [
+    `diff --git a/${added} b/${added}\nnew file mode 100644\n--- /dev/null\n+++ b/${added}\n@@ -0,0 +1 @@\n+testOrder();\n`,
+    `diff --git a/${modified} b/${modified}\nold mode 100644\nnew mode 100755\n`,
+    `diff --git a/${fixture} b/${fixture}\nnew file mode 100644\n--- /dev/null\n+++ b/${fixture}\n@@ -0,0 +1 @@\n+{}\n`,
+  ].join("");
+  await appendFile(path.join(mex.dir, "02", "full.patch"), extra);
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto(`${mex.url}code`);
+  const role = page.getByLabel("File role");
+  const status = page.getByLabel("Git status");
+  const actions = page.getByRole("group", { name: "Actions for matching files" });
+  const diffs = page.locator("section.diff");
+  const treeFiles = page.locator(".tree-file");
+  const file = (name: string) => page.locator(`section.diff[data-path="${name}"]`);
+  const viewed = (name: string) => file(name).locator(".diff-actions").getByRole("checkbox", { name: "Viewed" });
+
+  await role.selectOption("tests");
+  await expect(diffs).toHaveCount(2);
+  await expect(treeFiles).toHaveCount(2);
+  await status.selectOption("added");
+  await expect(diffs).toHaveCount(1);
+  await expect(file(added)).toBeVisible();
+  await actions.getByRole("button", { name: "Collapse diffs" }).click();
+  await expect(file(added)).toHaveClass(/\bcollapsed\b/);
+  await expect(viewed(added)).not.toBeChecked();
+  await actions.getByRole("button", { name: "Expand diffs" }).click();
+  await expect(file(added)).not.toHaveClass(/\bcollapsed\b/);
+
+  const saved = page.waitForResponse((response) =>
+    response.request().method() === "POST" && new URL(response.url()).pathname === "/api/viewed");
+  await actions.getByRole("button", { name: "Mark viewed" }).click();
+  expect((await saved).ok()).toBe(true);
+  await expect(file(added)).toHaveClass(/\bcollapsed\b/);
+  await expect(viewed(added)).toBeChecked();
+  await page.getByRole("checkbox", { name: "unviewed" }).check();
+  await expect(diffs).toHaveCount(0);
+  await page.getByRole("button", { name: "Clear filters" }).click();
+  await expect(role).toHaveValue("");
+  await expect(status).toHaveValue("");
+  await expect(diffs).toHaveCount(8);
+  await expect(viewed(modified)).not.toBeChecked();
+  await expect(viewed(fixture)).not.toBeChecked();
+  await expect(viewed(added)).toBeChecked();
+
+  await status.selectOption("added");
+  await role.selectOption("fixtures");
+  await expect(diffs).toHaveCount(1);
+  await expect(file(fixture)).toBeVisible();
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(390);
+});

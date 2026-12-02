@@ -6,7 +6,7 @@
 // whose every changed line is viewed is viewed, the same as one marked so.
 
 import { createContext, createMemo, createSignal, useContext, type JSX } from "solid-js";
-import type { DiffFile, DiffLine, ViewedState } from "../core/types.ts";
+import type { DiffFile, DiffLine, InRound, ViewedState } from "../core/types.ts";
 import { createLiveStore, postJson } from "./events.ts";
 import { useReview } from "./review.tsx";
 
@@ -26,18 +26,20 @@ const ViewedContext = createContext<ViewedApi>();
 
 export function ViewedProvider(props: { children: JSX.Element }) {
   const review = useReview();
-  const query = () => (review.round() ? `?round=${review.round()}` : "");
-  const store = createLiveStore<ViewedState>(() => `/api/viewed${query()}`, "viewed", "id");
+  const round = () => review()?.round.id;
+  const query = (id: string | undefined) => (id ? `?round=${id}` : "");
+  const store = createLiveStore<InRound<ViewedState>>(() => `/api/viewed${query(round())}`, "viewed", "id");
   // Changes made here and not yet confirmed by a refetch, by key (of a file, or `<file key> <line key>` of a
   // line). Each holds the change that set it, so an earlier change finishing does not take a later one's away.
   const [pending, setPending] = createSignal(new Map<string, { value: boolean }>());
-  const files = createMemo(() => new Set(store.get()?.files ?? []));
-  const lines = createMemo(() => new Map(Object.entries(store.get()?.lines ?? {}).map(([file, marked]) => [file, new Set(marked)])));
+  const state = () => store.get()?.round === round() ? store.get() : undefined;
+  const files = createMemo(() => new Set(state()?.files ?? []));
+  const lines = createMemo(() => new Map(Object.entries(state()?.lines ?? {}).map(([file, marked]) => [file, new Set(marked)])));
 
   /** Shows `keys` as `value` at once, until `request` is answered and the state refetched. */
-  const change = async (keys: string[], value: boolean, request: () => Promise<unknown>) => {
+  const change = async (id: string | undefined, keys: string[], value: boolean, request: () => Promise<unknown>) => {
     const mine = { value };
-    setPending((m) => new Map([...m, ...keys.map((k) => [k, mine] as const)]));
+    setPending((m) => new Map([...m, ...keys.map((key) => [`${id}:${key}`, mine] as const)]));
     try {
       await request();
       await store.refetch();
@@ -46,13 +48,14 @@ export function ViewedProvider(props: { children: JSX.Element }) {
     }
   };
 
-  const isMarked = (key: string, mark: string) => pending().get(`${key} ${mark}`)?.value ?? !!lines().get(key)?.has(mark);
-  const setMarks = (key: string, marks: string[], viewed: boolean) =>
-    change(marks.map((m) => `${key} ${m}`), viewed, () => postJson(`/api/viewed/lines${query()}`, { file: key, lines: marks, viewed }));
+  const pendingValue = (key: string) => pending().get(`${round()}:${key}`)?.value;
+  const isMarked = (key: string, mark: string) => pendingValue(`${key} ${mark}`) ?? !!lines().get(key)?.has(mark);
+  const setMarks = (id: string | undefined, key: string, marks: string[], viewed: boolean) =>
+    change(id, marks.map((m) => `${key} ${m}`), viewed, () => postJson(`/api/viewed/lines${query(id)}`, { file: key, lines: marks, viewed }));
 
   const api: ViewedApi = {
     isViewed: (file) => {
-      if (pending().get(file.key)?.value ?? files().has(file.key)) return true;
+      if (pendingValue(file.key) ?? files().has(file.key)) return true;
       let changed = false;
       for (const hunk of file.hunks) {
         for (const line of hunk.lines) {
@@ -64,12 +67,13 @@ export function ViewedProvider(props: { children: JSX.Element }) {
       return changed;
     },
     set: async (list, viewed) => {
+      const id = round();
       const keys = list.map((f) => f.key);
-      const work = [change(keys, viewed, () => postJson(`/api/viewed${query()}`, { keys, viewed }))];
+      const work = [change(id, keys, viewed, () => postJson(`/api/viewed${query(id)}`, { keys, viewed }))];
       if (!viewed) {
         for (const file of list) {
           const marks = changeKeys(file).filter((m) => isMarked(file.key, m));
-          if (marks.length > 0) work.push(setMarks(file.key, marks, false));
+          if (marks.length > 0) work.push(setMarks(id, file.key, marks, false));
         }
       }
       await Promise.all(work);
@@ -77,7 +81,7 @@ export function ViewedProvider(props: { children: JSX.Element }) {
     isLineViewed: (file, line) => line.kind !== "context" && isMarked(file.key, changeKey(line)),
     setLines: (file, list, viewed) => {
       const marks = list.filter((l) => l.kind !== "context").map(changeKey);
-      return marks.length === 0 ? Promise.resolve() : setMarks(file.key, marks, viewed);
+      return marks.length === 0 ? Promise.resolve() : setMarks(round(), file.key, marks, viewed);
     },
     loaded: () => store.get() !== undefined || store.error() !== undefined,
   };
