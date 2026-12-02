@@ -2,6 +2,7 @@ import { For, Show, createEffect, createSignal, on } from "solid-js";
 import type { Thread } from "../../core/types.ts";
 import { useComments } from "../comments.tsx";
 import { CheckIcon } from "../icons.tsx";
+import { Prose } from "./Prose.tsx";
 
 // A passage selected inside a thread, waiting to be quoted in its reply box.
 const [quoted, setQuoted] = createSignal<{ threadId: number; quote: string } | null>(null);
@@ -63,7 +64,7 @@ export function CommentThread(props: { thread: Thread | undefined; first?: First
           {(m) => (
             <div class={`message ${m.author}`}>
               <div class="message-author">{m.author === "agent" ? "agent" : "you"}</div>
-              <div class="prose message-body" innerHTML={m.html} />
+              <Prose class="message-body" html={m.html} />
             </div>
           )}
         </For>

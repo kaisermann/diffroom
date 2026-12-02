@@ -119,4 +119,6 @@ It blocks up to 50 seconds and prints one JSON event:
 
   End with a short message: what you changed, the requested changes the note leaves out (if any) with a line that they will not be made unless the user confirms, and that running the same `/mex` again reviews only what changed and how the comments were addressed. For the record, `/mex <what> full` reviews the whole change again, `/mex <what> diff-only` shows only the diff, without the aspects, `/mex rerun` regenerates the aspects of the latest round, and `/mex:customize` copies the prompts into the project for editing; mention these only when the user asks what else they can do.
 
+When a reply is about how parts communicate or how a state changes, a short fenced `mermaid` diagram with labeled arrows and `accDescr` can replace a walkthrough.
+
 While looping, the only things you write to the chat are answers that could not be delivered (because `mex answer` failed). The loop ends with the `finished` event.

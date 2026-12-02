@@ -4,6 +4,7 @@ import { useReview } from "../review.tsx";
 import { useComments } from "../comments.tsx";
 import { MarginThreads, threadCount, useSelectionPopover } from "../components/TextComments.tsx";
 import { AspectProblems } from "../components/AspectProblems.tsx";
+import { Prose } from "../components/Prose.tsx";
 import { useProgress } from "../progress.ts";
 import { ArrowRightIcon } from "../icons.tsx";
 
@@ -43,7 +44,7 @@ export function MainPage() {
                   <h2>
                     <A href={review.link(`/aspects/${aspect.id}`)}>{aspect.question}</A>
                   </h2>
-                  <Show when={aspect.problems} fallback={<div class="prose" innerHTML={aspect.summaryHtml} />}>
+                  <Show when={aspect.problems} fallback={<Prose html={aspect.summaryHtml} />}>
                     {(problems) => <AspectProblems problems={problems()} />}
                   </Show>
                   <div class="aspect-card-footer">

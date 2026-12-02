@@ -24,6 +24,8 @@ Open the printed **Review UI** URL in OpenCode's browser and verify the page loa
 
 For a new round that prints a **Prompt file**, read that file, the round's `diff.patch`, and `previous.md` if present. Follow the prompt and save each requested aspect in order with `mex aspect NN --review "$target"` via stdin. Correct any validation errors. Skip this step for unchanged or diff-only rounds.
 
+When a diagram could explain a relationship, handoff, or state change more clearly than prose, read [Explain with diagrams](references/visual-explanations.md). The same guidance applies to answers in conversations.
+
 ## Map the change or trace impact when requested
 
 Read [the report formats and search steps](references/overview.md). Save only the reports the user asks for. Open **Home** for the map or **Impact** for the workspace search; both work without written Review aspects.

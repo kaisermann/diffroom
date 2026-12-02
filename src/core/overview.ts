@@ -1,6 +1,7 @@
 import { createHash } from "node:crypto";
 import { readFile } from "node:fs/promises";
 import path from "node:path";
+import { isMermaidSource } from "./mermaid.ts";
 
 /** A concept in the change. Arrows connect only adjacent concepts. */
 export type MapNode = {
@@ -45,14 +46,6 @@ const isObject = (value: unknown): value is Record<string, unknown> =>
   typeof value === "object" && value !== null && !Array.isArray(value);
 const isText = (value: unknown): value is string => typeof value === "string" && value.trim().length > 0;
 const isTextList = (value: unknown): value is string[] => Array.isArray(value) && value.every(isText);
-
-/** Mermaid source for one supported diagram, without layout or security directives. */
-function isMermaidSource(source: unknown): source is string {
-  return isText(source) &&
-    source.length <= 8_000 &&
-    /^(?:flowchart|graph|sequenceDiagram|stateDiagram(?:-v2)?|erDiagram|classDiagram|timeline)\b/.test(source.trimStart()) &&
-    !/%%\s*\{|@\s*\{|^\s*---\s*$/m.test(source);
-}
 
 function isChangeMap(value: unknown, files: Set<string>): value is ChangeMap {
   const isFile = (file: unknown) => isText(file) && files.has(file);

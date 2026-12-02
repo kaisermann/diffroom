@@ -19,6 +19,7 @@ For each aspect below write one markdown text in this format:
 
 Rules:
 - Write for reading, not for scanning: paragraphs, not bullet lists, unless a list is genuinely the clearest form.
+- Use a fenced `mermaid` diagram if it makes a changed boundary, handoff, or transition easier to see. Scope it to the follow-up, label the arrows, include `accDescr` and nearby `@diff` evidence, and let the picture replace repeated prose.
 - Embed code by reference, never by pasting. A line of the form `@diff path/to/file.ts:12-40` (new-file line numbers of `diff.patch`; `:12` for a single line; no range for the whole file) is replaced by the actual diff of this round. Put a reference right after the sentence that talks about that code.
 - Embed a comment of the previous round with a line `@thread 01/3` (the id from `previous.md`); it is replaced by the comment and its discussion. Use it right before explaining what was done about that comment, usually followed by the `@diff` of the fix.
 - Judge, do not advocate. If a comment was addressed only in part, or the fix is not what the reviewer asked for, say so plainly.

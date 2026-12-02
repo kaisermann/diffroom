@@ -5,6 +5,7 @@ import { Diff } from "../components/Diff.tsx";
 import { MarginThreads, useSelectionPopover } from "../components/TextComments.tsx";
 import { CommentThread } from "../components/CommentThread.tsx";
 import { AspectProblems } from "../components/AspectProblems.tsx";
+import { Prose } from "../components/Prose.tsx";
 import { fileAnchor } from "../components/Diff.tsx";
 import { useComments } from "../comments.tsx";
 import { anchorQuote, describeAnchor } from "../../core/anchor.ts";
@@ -55,7 +56,7 @@ export function AspectPage() {
             <Show when={a().problems}>{(problems) => <AspectProblems problems={problems()} />}</Show>
             <div class="with-margin" ref={root}>
               <div class="aspect-text" ref={textRoot} data-aspect={a().id}>
-                <div class="prose summary" innerHTML={a().summaryHtml} />
+                <Prose class="summary" html={a().summaryHtml} />
                 <Show when={a().details.length > 0}>
                   <Show when={a().summaryHtml !== ""}>
                     <hr />
@@ -64,7 +65,7 @@ export function AspectPage() {
                     {(block) => (
                       <Switch>
                         <Match when={block.type === "html" && block}>
-                          {(b) => <div class="prose" innerHTML={b().html} />}
+                          {(b) => <Prose html={b().html} />}
                         </Match>
                         <Match when={block.type === "thread" && block}>
                           {(b) => <ThreadRefBlock ref={b().ref} thread={b().thread} />}
