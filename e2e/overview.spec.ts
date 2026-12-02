@@ -26,10 +26,10 @@ test("notebook sections arrive during review without stealing focus or losing a 
   const file = "src/ui/OrderRow.tsx";
   const args = publicationArgs(mex.dir);
   const patch = createHash("sha256").update(await readFile(path.join(mex.dir, "02", "diff.patch"))).digest("hex");
-  const publish = (sections: unknown[]) => {
+  const publish = (sections: unknown[], ...options: string[]) => {
     const saved = spawnSync(
       process.execPath,
-      [path.resolve("dist/cli.js"), "overview", "map", ...args],
+      [path.resolve("dist/cli.js"), "overview", "map", ...args, ...options],
       { input: JSON.stringify({ patch, content: { title: "Cancellation notebook", sections } }), encoding: "utf8" },
     );
     expect(saved.status, saved.stderr).toBe(0);
@@ -45,7 +45,7 @@ test("notebook sections arrive during review without stealing focus or losing a 
       { label: "Decline", result: "No request sent", steps: ["Stop at confirmation."], files: [file] },
     ],
   };
-  publish([cancellation, lifecycle]);
+  publish([cancellation, lifecycle], "--replace");
   await page.goto(`${mex.url}home`);
   const home = page.getByRole("link", { name: "Home", exact: true });
   const draft = page.getByText("Draft · Sections will appear here as they’re ready.");
@@ -115,7 +115,7 @@ test("a Mermaid sequence replaces the concept map, with evidence links even if r
   const description = "The API reports whether it cancelled the order.";
   const write = (source: string) => spawnSync(
     process.execPath,
-    [path.resolve("dist/cli.js"), "overview", "map", ...args],
+    [path.resolve("dist/cli.js"), "overview", "map", ...args, "--replace"],
     {
       input: JSON.stringify({
         patch,

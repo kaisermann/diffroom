@@ -160,21 +160,35 @@ export function publishMap(
   }
   try {
     publishArtifact(dir, sourceId, target, source, () => {
+      if (replace) return;
       const previous = checkOverview("map", readOptional(target) ?? "", hash, files);
-      if (replace || previous.status !== "ready" || !("sections" in previous.content)) return;
-      const completed = previous.content.sections.filter((section) => section.kind !== "pending");
-      const nextSections = "sections" in next ? next.sections : [];
-      let retained = 0;
-      for (const section of nextSections) {
-        if (isDeepStrictEqual(section, completed[retained])) retained++;
-      }
-      if (retained !== completed.length) {
-        throw new Error("Home has completed sections missing or out of order; reload and keep them, or use --replace to replace them");
+      if (previous.status === "ready" && !keepsPublishedMap(previous.content, next)) {
+        throw new Error("Home publication would replace completed content; reload and keep it, or use --replace to replace it");
       }
     });
   } finally {
     removeTemporary(lock);
   }
+}
+
+/** Keeps standalone explanations, completed notebook sections, and Other findings in order. */
+function keepsPublishedMap(previous: ChangeMap, next: ChangeMap): boolean {
+  const { other: previousOther = [], ...previousMain } = previous;
+  const { other: nextOther = [], ...nextMain } = next;
+  if (!keepsInOrder(previousOther, nextOther)) return false;
+  if (!("sections" in previousMain)) return isDeepStrictEqual(previousMain, nextMain);
+  const completed = previousMain.sections.filter((section) => section.kind !== "pending");
+  if (completed.length === 0) return true;
+  return "sections" in nextMain && previousMain.title === nextMain.title &&
+    previousMain.intro === nextMain.intro && keepsInOrder(completed, nextMain.sections);
+}
+
+function keepsInOrder(previous: unknown[], next: unknown[]): boolean {
+  let retained = 0;
+  for (const item of next) {
+    if (isDeepStrictEqual(item, previous[retained])) retained++;
+  }
+  return retained === previous.length;
 }
 
 /** Reads round-local reports without making a missing or malformed report hide the diff. */

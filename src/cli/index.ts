@@ -35,7 +35,7 @@ const USAGE = `Usage:
                                             save an aspect for the source read (its markdown on stdin)
   mex overview <map|impact> --review <dir> --round NN --source <id> < report.json
                                             save an agent report for this round's diff.patch
-                                            --replace: intentionally replace completed Home sections
+                                            --replace: intentionally replace published Home content
   mex serve [--review <dir>] [--host H] [--port N] [--no-open] [--foreground] [--idle-timeout <minutes>] [--agent <claude|codex>]
                                             --agent: comments are answered by a headless session of that agent and
                                             shown as they are written (model: $MEX_ANSWER_MODEL, default the agent's
