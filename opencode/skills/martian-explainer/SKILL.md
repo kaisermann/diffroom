@@ -1,0 +1,33 @@
+---
+name: martian-explainer
+description: Open a GitHub pull request or local Git diff in Martian Explainer's Changes view. Use when someone wants to read changed files and discuss code with the current OpenCode session in the browser.
+---
+
+## Open Changes
+
+Use the installed `mex` on PATH. If `MEX_BIN` is set, use that executable throughout the review. If neither is available, follow the fork's [local installation instructions](https://github.com/kaisermann/martian-explainer#local-installation).
+
+For a GitHub PR URL, run `mex pr '<url>' --no-open` from any directory. Add `--explain` only when the user asks for written explanations. For a local diff, run `mex start` in its checkout:
+
+| Target | `--base` | `--head` |
+|---|---|---|
+| Uncommitted changes | `HEAD` | `WORKTREE` |
+| Current branch | `MAIN` | `HEAD` |
+| Last N commits | `HEAD~N` | `HEAD` |
+| Commit X | `X~1` | `X` |
+
+Use `mex start "<subject>" --target <stable-name> --base <base> --head <head> --diff-only --serve --no-open`. Without a target, try uncommitted changes first, then the current branch if there are none. Omit `--diff-only` when the user asks for written explanations.
+
+Open the printed **Review UI** URL in OpenCode's browser and verify the page loaded. Share the URL as soon as it is ready. Save the **Review target** directory for PRs; for `mex start`, use the parent of the printed **Review directory**. Always pass `--review "$target"` to follow-up commands, so the session's working directory and other open reviews do not affect them.
+
+## Write explanations when requested
+
+For a new round that prints a **Prompt file**, read that file, the round's `diff.patch`, and `previous.md` if present. Follow the prompt and save each requested aspect in order with `mex aspect NN --review "$target"` via stdin. Correct any validation errors. If the round is unchanged or diff-only, go straight to feedback.
+
+## Handle browser comments
+
+Run `mex wait --review "$target"` in a background shell. Give the CLI at least 50 seconds per wait; keep waiting on `timeout`, stopping the loop when it returns a `comment` or `finished` event. Use the same session for replies.
+
+For a comment, read the referenced line, file, aspect, or decision. Use the event's `patch` when present; otherwise read `diff.patch` in the round named by `id`. Answer briefly via stdin: `mex answer "$id" --review "$target"`. Use the `round/id` exactly as printed. When the reviewer asks for a change, append `@change: <instruction>` so it appears in the draft review note. To revise one, use `@change <id>: <instruction>`.
+
+Continue waiting after each reply. Keep the checkout free of code edits during review. On `finished`, run `mex stop --review "$target"` and report the final note and any requested changes it leaves out. Use that note as the scope for follow-up edits.
