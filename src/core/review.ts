@@ -338,6 +338,9 @@ export async function startReview(opts: StartOptions): Promise<StartResult> {
   }
 
   const id = String(Number(prevId ?? 0) + 1).padStart(2, "0");
+  if (prevId && readThreadsFile(path.join(targetDir, prevId)).pending?.length) {
+    throw new Error(`Round ${prevId} has a pending review. Submit it or remove its pending comments before starting a new round.`);
+  }
   const dir = path.join(targetDir, id);
   await mkdir(path.join(dir, "aspects"), { recursive: true });
   await mkdir(path.join(dir, MEDIA_DIR), { recursive: true });
@@ -433,6 +436,7 @@ async function fullPatchOf(roundDir: string): Promise<string> {
 /** `previous.md` of an incremental round: what the reviewer saw and said in the round it builds on. */
 async function previousRound(targetDir: string, id: string): Promise<string> {
   const dir = path.join(targetDir, id);
+  const savedThreads = readThreadsFile(dir);
   const info = roundInfo(targetDir, id);
   const kind = info.kind === "incremental" ? `changes since round ${info.since}` : "whole change";
   const aspectsDir = path.join(dir, "aspects");
@@ -451,7 +455,7 @@ async function previousRound(targetDir: string, id: string): Promise<string> {
     "",
     "## Discussion",
     "",
-    formatThreads(id, readThreadsFile(dir).threads, readThreadsFile(dir).note),
+    formatThreads(id, savedThreads.threads, savedThreads.note, savedThreads.submitted),
     "## Summaries of its aspects",
     "",
     summaries.join("\n") || "None were written.\n",

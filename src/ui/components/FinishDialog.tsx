@@ -1,10 +1,11 @@
-import { Show, createEffect, createResource, createSignal } from "solid-js";
+import { For, Show, createEffect, createResource, createSignal } from "solid-js";
 import type { ThreadsState } from "../../core/types.ts";
 import { useComments } from "../comments.tsx";
 import { useReview } from "../review.tsx";
 import { changeItem, draftNote } from "../finalNote.ts";
 import { ThreadsInFull } from "./ThreadList.tsx";
 import { ChevronRightIcon, XmarkIcon } from "../icons.tsx";
+import { describeAnchor } from "../../core/anchor.ts";
 
 // Module-level so that any "Finish review" button can open the one dialog
 // rendered by the layout, and a draft survives closing and reopening it.
@@ -37,21 +38,26 @@ export function FinishDialog() {
   const comments = useComments();
   const [busy, setBusy] = createSignal(false);
   const [error, setError] = createSignal<string>();
+  const [edit, setEdit] = createSignal<{ id: number; text: string }>();
   const review = useReview();
   const past = () => !review.isLatest();
-  const [latest] = createResource(
+  const [latest, { refetch: refetchLatest }] = createResource(
     () => open() && past(),
-    async () => ((await (await fetch("/api/threads")).json()) as ThreadsState).threads,
+    async () => (await (await fetch("/api/threads")).json()) as ThreadsState,
   );
-  const threads = () => (past() ? latest() : comments.state()?.threads) ?? [];
+  const current = () => {
+    const state = past() ? latest() : comments.state();
+    return state?.round === review()?.rounds.at(-1)?.id ? state : undefined;
+  };
+  const threads = () => current()?.threads ?? [];
+  const pending = () => current()?.pending ?? [];
   const unanswered = () => threads().filter((t) => t.messages.at(-1)?.author === "user").length;
   const changes = () => threads().reduce((n, t) => n + (t.changes?.length ?? 0), 0);
   createEffect(() => {
     const round = review()?.rounds.at(-1)?.id;
     if (!open() || !round) return;
     // Only the threads of the latest round, once they are here: an empty list would take every drafted line back.
-    const state = comments.state();
-    const list = past() ? latest() : state?.round === round ? state.threads : undefined;
+    const list = current()?.threads;
     if (!list) return;
     const items = new Map(list.flatMap((t) => (t.changes ?? []).map((c) => [`${round}/${t.id}/${c.id}`, changeItem(round, t, c)] as const)));
     setDraft((note) => draftNote(note, items, drafted));
@@ -74,14 +80,33 @@ export function FinishDialog() {
     });
   };
   const close = () => {
-    if (!busy()) leave();
+    if (!busy()) {
+      setEdit(undefined);
+      leave();
+    }
   };
-  const finish = async () => {
-    if (busy()) return;
+  const savePending = async (id: number, text: string | null) => {
+    const round = current()?.round;
+    if (!round || busy()) return;
     setBusy(true);
     setError(undefined);
     try {
-      await comments.finish(draft());
+      await comments.editPending(round, id, text);
+      if (past()) await refetchLatest();
+      setEdit(undefined);
+    } catch (error) {
+      setError(error instanceof Error ? error.message : String(error));
+    } finally {
+      setBusy(false);
+    }
+  };
+  const finish = async () => {
+    const round = current()?.round;
+    if (busy() || edit() || !round) return;
+    setBusy(true);
+    setError(undefined);
+    try {
+      await comments.finish(draft(), round);
       setDraft("");
       leave();
     } catch (err) {
@@ -109,7 +134,7 @@ export function FinishDialog() {
           }}
         >
           <div class="modal-title" id="finish-title">
-            Finish review
+            {pending().length ? "Pending review" : "Finish review"}
             <button class="icon-button" onClick={close} title="Close (Esc)" aria-label="Close">
               <XmarkIcon />
             </button>
@@ -117,10 +142,34 @@ export function FinishDialog() {
           <p class="muted finish-summary">
             {threads().length === 0 ? "No conversations" : threads().length === 1 ? "1 conversation" : `${threads().length} conversations`}
             {changes() === 0 ? "" : changes() === 1 ? ", 1 requested change" : `, ${changes()} requested changes`}.
-            <Show when={unanswered() > 0}> {unanswered() === 1 ? "1 is" : `${unanswered()} are`} still waiting for an answer.</Show> The agent
-            gets your note and closes the server.
+            <Show when={unanswered() > 0}> {unanswered() === 1 ? "1 is" : `${unanswered()} are`} still waiting for an answer.</Show>{" "}
+            {pending().length ? "The agent receives these comments and your note together when you submit." : "The agent gets your note and closes the server."}
             <Show when={past() && review()}>{(r) => <> You are reading round {r().round.id}; this finishes the whole review, and the conversations are those of the latest round, {r().rounds.at(-1)!.id}.</>}</Show>
           </p>
+          <Show when={pending().length > 0}>
+            <ol class="pending-review-list" aria-label="Pending comments">
+              <For each={pending()}>{(item) => (
+                <li>
+                  <strong>{describeAnchor(item.anchor)}</strong>
+                  <Show when={edit()?.id === item.id && edit()} fallback={
+                    <>
+                      <p>{item.text}</p>
+                      <button class="button" disabled={busy() || !!edit()} onClick={() => setEdit({ id: item.id, text: item.text })}>Edit</button>{" "}
+                      <button class="button" disabled={busy() || !!edit()} onClick={() => void savePending(item.id, null)}>Remove</button>
+                    </>
+                  }>
+                    {(editing) => (
+                      <>
+                        <textarea aria-label="Edit pending comment" value={editing().text} onInput={(e) => setEdit({ id: item.id, text: e.currentTarget.value })} />
+                        <button class="button" disabled={busy()} onClick={() => setEdit(undefined)}>Cancel edit</button>{" "}
+                        <button class="button" disabled={busy() || !editing().text.trim()} onClick={() => void savePending(item.id, editing().text)}>Save</button>
+                      </>
+                    )}
+                  </Show>
+                </li>
+              )}</For>
+            </ol>
+          </Show>
           <textarea
             ref={(el) => setTimeout(() => el.focus())}
             class="finish-note"
@@ -138,17 +187,17 @@ export function FinishDialog() {
             </details>
           </Show>
           <Show when={error()}>
-            <p class="error">Could not finish: {error()}</p>
+            <p class="error" role="alert">{error()}</p>
           </Show>
           <div class="finish-actions">
             <span class="muted finish-hint">
-              <kbd>⌘/Ctrl</kbd> <kbd>Enter</kbd> to finish
+              <kbd>⌘/Ctrl</kbd> <kbd>Enter</kbd> to {pending().length ? "submit" : "finish"}
             </span>
             <button class="button" onClick={close} disabled={busy()}>
               Cancel
             </button>
-            <button class="button primary" onClick={() => void finish()} disabled={busy()}>
-              Finish review
+            <button class="button primary" onClick={() => void finish()} disabled={busy() || !!edit() || !current()}>
+              {pending().length ? "Submit review" : "Finish review"}
             </button>
           </div>
         </div>

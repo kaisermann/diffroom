@@ -117,7 +117,7 @@ function Layout(props: { children?: JSX.Element }) {
             {/* On a past round too: the review is finished as a whole, whatever round is being read. */}
             <Show when={comments.state() && !comments.state()?.finished}>
               <button class="button finish-button" onClick={openFinishDialog}>
-                Finish review
+                {comments.state()?.pending?.length ? `Pending review (${comments.state()?.pending?.length})` : "Finish review"}
                 <ArrowRightIcon />
               </button>
             </Show>

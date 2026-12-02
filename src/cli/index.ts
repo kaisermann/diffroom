@@ -261,7 +261,7 @@ async function threads(args: string[]) {
   const round = values.round?.padStart(2, "0") ?? listRounds(dir).at(-1);
   if (!round || !existsSync(path.join(dir, round))) fail(`mex threads: no round ${values.round ?? ""} in ${dir}`);
   const file = readThreadsFile(path.join(dir, round));
-  process.stdout.write(formatThreads(round, file.threads, file.note));
+  process.stdout.write(formatThreads(round, file.threads, file.note, file.submitted));
 }
 
 async function overview(args: string[]) {

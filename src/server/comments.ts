@@ -1,8 +1,8 @@
-import { writeFileSync } from "node:fs";
+import { renameSync, writeFileSync } from "node:fs";
 import path from "node:path";
 import { renderMarkdown } from "../core/aspect.ts";
 import { applyChangeEdits, hideChanges, readThreadsFile, splitChanges, THREADS_FILE, type ThreadsFile } from "../core/threads.ts";
-import type { AgentEvent, Anchor, CommentEvent, Draft, Message, Thread, ThreadsState } from "../core/types.ts";
+import type { AgentEvent, Anchor, CommentEvent, Draft, Message, PendingReviewComment, Thread, ThreadsState } from "../core/types.ts";
 
 /** How long after its last `mex wait` the agent still counts as connected. */
 const AGENT_CONNECTED_MS = 90_000;
@@ -31,6 +31,8 @@ export class Comments {
   private expiry: NodeJS.Timeout | null = null;
   private finished = false;
   private note: string | undefined;
+  private pending: PendingReviewComment[];
+  private submitted: PendingReviewComment[];
   private listeners: Array<() => void> = [];
   private answerer: ((event: CommentEvent) => void) | null = null;
   /** Why the answerer handed back the last comment of a thread, by thread id; until it is answered. */
@@ -46,7 +48,10 @@ export class Comments {
 
   constructor(roundDir: string) {
     this.roundDir = roundDir;
-    ({ threads: this.threads, nextId: this.nextId, note: this.note } = readThreadsFile(roundDir));
+    const saved = readThreadsFile(roundDir);
+    ({ threads: this.threads, nextId: this.nextId, note: this.note } = saved);
+    this.pending = saved.pending ?? [];
+    this.submitted = saved.submitted ?? [];
     for (const t of this.threads) {
       const last = t.messages.at(-1);
       if (last?.author !== "user") continue;
@@ -115,6 +120,7 @@ export class Comments {
   state(): Omit<ThreadsState, "round" | "agent" | "finishTaken"> {
     return {
       threads: this.threads,
+      pending: this.pending,
       agentConnected: this.agentConnected(),
       finished: this.finished,
       note: this.note,
@@ -157,6 +163,35 @@ export class Comments {
     return thread;
   }
 
+  /** Saves a comment without adding a conversation or notifying the agent. */
+  addPending(text: string, target: { anchor: Anchor } | { threadId: number }) {
+    let item: PendingReviewComment;
+    if ("threadId" in target) {
+      const thread = this.threads.find((t) => t.id === target.threadId);
+      if (!thread) throw new HttpError(404, `no thread ${target.threadId}`);
+      item = { id: this.nextId, anchor: thread.anchor, threadId: thread.id, text };
+    } else {
+      item = { id: this.nextId, anchor: target.anchor, text };
+    }
+    const pending = [...this.pending, item];
+    this.save({ pending, nextId: item.id + 1 });
+    this.pending = pending;
+    this.nextId = item.id + 1;
+    this.changed();
+    return item;
+  }
+
+  /** Updates or removes a pending comment without changing its anchor. */
+  editPending(id: number, text: string | null) {
+    if (!this.pending.some((item) => item.id === id)) throw new HttpError(404, `no pending comment ${id}`);
+    const pending = text === null
+      ? this.pending.filter((item) => item.id !== id)
+      : this.pending.map((item) => item.id === id ? { ...item, text } : item);
+    this.save({ pending });
+    this.pending = pending;
+    this.changed();
+  }
+
   /**
    * The reply to a thread: the agent's (`mex answer`) or the answerer's. The
    * `@change` lines it ends with are not part of the answer: they note the
@@ -183,11 +218,21 @@ export class Comments {
    * threads ask for, to warn about the changes the reviewer took out of it.
    */
   finish(note?: string) {
+    const finalNote = note?.trim() || undefined;
+    const batch = this.pending;
+    const submitted = this.submitted.concat(batch);
+    this.save({ note: finalNote, pending: [], submitted });
     this.finished = true;
-    this.note = note?.trim() || undefined;
+    this.note = finalNote;
+    this.submitted = submitted;
+    this.pending = [];
     const changes = this.threads.flatMap((t) => (t.changes ?? []).map((c) => ({ thread: t.id, text: c.text })));
-    this.push({ type: "finished", ...(this.note ? { note: this.note } : {}), ...(changes.length > 0 ? { changes } : {}) });
-    this.save();
+    this.push({
+      type: "finished",
+      ...(this.note ? { note: this.note } : {}),
+      ...(changes.length > 0 ? { changes } : {}),
+      ...(batch.length > 0 ? { review: { round: path.basename(this.roundDir), comments: batch } } : {}),
+    });
     this.changed();
   }
 
@@ -266,9 +311,14 @@ export class Comments {
     return { id: this.nextId++, author, text, html: renderMarkdown(text), createdAt: new Date().toISOString() };
   }
 
-  private save() {
-    const file: ThreadsFile = { nextId: this.nextId, threads: this.threads, ...(this.note ? { note: this.note } : {}) };
-    writeFileSync(path.join(this.roundDir, THREADS_FILE), JSON.stringify(file, null, 2) + "\n");
+  private save(overrides: Partial<ThreadsFile> = {}) {
+    const file: ThreadsFile = { nextId: this.nextId, threads: this.threads, note: this.note, pending: this.pending, submitted: this.submitted, ...overrides };
+    if (!file.pending?.length) delete file.pending;
+    if (!file.submitted?.length) delete file.submitted;
+    const target = path.join(this.roundDir, THREADS_FILE);
+    const temporary = `${target}.${process.pid}.tmp`;
+    writeFileSync(temporary, JSON.stringify(file, null, 2) + "\n");
+    renameSync(temporary, target);
   }
 
   private changed() {

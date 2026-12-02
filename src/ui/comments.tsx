@@ -36,10 +36,12 @@ export interface CommentsApi {
   /** The conversations of `threads`, the same object for a thread every time, followed by `pending` while it is not one of them. */
   conversations: (threads: Thread[], pending?: Conversation) => Conversation[];
   /** Starts a thread. `as` is the conversation the comment was written in: it becomes that thread. */
-  start: (anchor: Anchor, text: string, as?: Conversation) => Promise<void>;
-  reply: (threadId: number, text: string) => Promise<void>;
+  start: (anchor: Anchor, text: string, as?: Conversation, pending?: boolean) => Promise<void>;
+  reply: (threadId: number, text: string, pending?: boolean) => Promise<void>;
+  /** Edits a pending comment, or removes it when text is null. */
+  editPending: (round: string, id: number, text: string | null) => Promise<void>;
   /** "Finish review" with the final review note. */
-  finish: (note: string) => Promise<void>;
+  finish: (note: string, round: string) => Promise<void>;
 }
 
 const CommentsContext = createContext<CommentsApi>();
@@ -114,7 +116,12 @@ export function CommentsProvider(props: { children: JSX.Element }) {
       });
       return pending && !all.includes(pending) ? [...all, pending] : all;
     },
-    start: async (anchor, text, as) => {
+    start: async (anchor, text, as, pending) => {
+      if (pending) {
+        await postJson("/api/threads", { anchor, text, pending, round: state()?.round });
+        await refetch();
+        return;
+      }
       // `as` gets the thread's id before the thread is listed, or the thread would be rendered anew. The server's
       // `threads` event can get here before the response, so the threads fetched meanwhile wait for it.
       const posted = postJson<InRound<Thread>>("/api/threads", { anchor, text, round: state()?.round }).then((thread) => {
@@ -128,12 +135,16 @@ export function CommentsProvider(props: { children: JSX.Element }) {
       await posted;
       await refetch();
     },
-    reply: async (threadId, text) => {
-      await postJson(`/api/threads/${threadId}/messages`, { text, round: state()?.round });
+    reply: async (threadId, text, pending) => {
+      await postJson(`/api/threads/${threadId}/messages`, { text, pending, round: state()?.round });
       await refetch();
     },
-    finish: async (note) => {
-      await postJson("/api/finish", { note });
+    editPending: async (round, id, text) => {
+      await postJson(`/api/pending/${id}`, { round, text });
+      await refetch();
+    },
+    finish: async (note, round) => {
+      await postJson("/api/finish", { note, round });
       await refetch();
     },
   };

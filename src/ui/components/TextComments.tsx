@@ -436,8 +436,8 @@ export function MarginThreads(props: {
                   <CommentThread
                     thread={c.thread()}
                     first={{
-                      start: async (text) => {
-                        await comments.start(quoting, text, c);
+                      start: async (text, pending) => {
+                        await comments.start(quoting, text, c, pending);
                         props.onDone();
                       },
                       cancel: props.onDone,

@@ -150,6 +150,7 @@ export async function startServer(opts: ServerOptions): Promise<ServerInfo> {
       const url = new URL(req.url ?? "/", "http://localhost");
       const route = `${req.method} ${url.pathname}`;
       const threadMatch = url.pathname.match(/^\/api\/threads\/(\d+)\/(messages|answer)$/);
+      const pendingMatch = url.pathname.match(/^\/api\/pending\/(\d+)$/);
       const full = url.searchParams.get("full") === "1";
 
       if (route === "GET /api/review") return json(res, await state.get(roundParam(url), full));
@@ -169,7 +170,7 @@ export async function startServer(opts: ServerOptions): Promise<ServerInfo> {
         return json(res, { ...own, round, agentConnected: live().agentConnected(), agent: agentState(), finishTaken: !!finish?.taken, finished: live().state().finished, readOnly } satisfies ThreadsState);
       }
       if (route === "POST /api/threads") {
-        const body = await readJson<{ anchor: unknown; text: string; round: unknown }>(req);
+        const body = await readJson<{ anchor: unknown; text: string; round: unknown; pending?: boolean }>(req);
         let anchor: Anchor;
         try {
           anchor = parseAnchor(body.anchor);
@@ -194,18 +195,29 @@ export async function startServer(opts: ServerOptions): Promise<ServerInfo> {
           }
           writableRound(round);
         }
-        return json(res, { ...commentsOf(round).comment(requireText(body.text), { anchor }), round } satisfies InRound<Thread>);
+        const comments = commentsOf(round);
+        const text = requireText(body.text);
+        if (body.pending === true) return json(res, comments.addPending(text, { anchor }));
+        return json(res, { ...comments.comment(text, { anchor }), round } satisfies InRound<Thread>);
       }
       if (req.method === "POST" && threadMatch) {
         const id = Number(threadMatch[1]);
-        const body = await readJson<{ text: string; round: unknown }>(req);
+        const body = await readJson<{ text: string; round: unknown; pending?: boolean }>(req);
         const round = commentsOf(writableRound(body.round));
+        if (threadMatch[2] === "messages" && body.pending === true) {
+          return json(res, round.addPending(requireText(body.text), { threadId: id }));
+        }
         if (threadMatch[2] === "answer") agent.work();
         const thread =
           threadMatch[2] === "messages"
             ? round.comment(requireText(body.text), { threadId: id })
             : round.answer(id, requireText(body.text));
         return json(res, thread);
+      }
+      if (req.method === "POST" && pendingMatch) {
+        const body = await readJson<{ text: unknown; round: unknown }>(req);
+        commentsOf(writableRound(body.round)).editPending(Number(pendingMatch[1]), body.text === null ? null : requireText(body.text));
+        return json(res, { ok: true });
       }
       if (route === "GET /api/viewed") return json(res, readViewed(path.join(opts.reviewDir, roundParam(url))));
       if (route === "POST /api/viewed") {
@@ -225,8 +237,8 @@ export async function startServer(opts: ServerOptions): Promise<ServerInfo> {
         return json(res, viewed);
       }
       if (route === "POST /api/finish") {
-        const body = await readJson<{ note?: unknown }>(req);
-        live().finish(typeof body.note === "string" ? body.note : undefined);
+        const body = await readJson<{ note?: unknown; round?: unknown }>(req);
+        commentsOf(writableRound(body.round ?? latest())).finish(typeof body.note === "string" ? body.note : undefined);
         answerer?.stop();
         // The agent that takes the `finished` event runs `mex stop`; the interval above closes the server when there is none.
         finish ??= { at: Date.now(), taken: false };
@@ -324,7 +336,7 @@ class TargetState {
     // Recursive watch is supported on macOS and on Linux since Node 20.
     watch(dir, { recursive: true }, (_event, file) => {
       const name = file ? path.basename(file.toString()) : "";
-      if (name === SERVER_INFO_FILE || name === THREADS_FILE || name === VIEWED_FILE) return;
+      if (name === SERVER_INFO_FILE || name === THREADS_FILE || name.startsWith(`${THREADS_FILE}.`) || name === VIEWED_FILE) return;
       this.cached.clear();
       if (this.debounce) clearTimeout(this.debounce);
       this.debounce = setTimeout(() => this.listeners.forEach((l) => l()), 150);

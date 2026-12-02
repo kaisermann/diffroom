@@ -1324,6 +1324,7 @@ button.margin-card-head {
   resize: vertical;
 }
 .composer-actions {
+  flex-wrap: wrap;
   display: flex;
   justify-content: flex-end;
   gap: 8px;
@@ -2238,6 +2239,23 @@ kbd + kbd {
   justify-content: flex-end;
   gap: 8px;
   margin-top: 12px;
+}
+.pending-review-list {
+  margin: 0;
+  padding-inline-start: 24px;
+}
+.pending-review-list li + li {
+  margin-block-start: 12px;
+}
+.pending-review-list p {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+.pending-review-list textarea {
+  display: block;
+  inline-size: 100%;
+  margin-block: 4px;
+  min-block-size: 4em;
 }
 .finish-hint {
   margin-right: auto;

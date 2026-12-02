@@ -92,7 +92,7 @@ test("the full diff has its own file and line conversations and sends the bot th
   const migration = page.locator('section.diff[data-path="db/migrations/20240501_add_order_status.sql"]');
   await migration.getByRole("button", { name: "Comment on file" }).click();
   await migration.locator(".file-threads textarea").fill("Why a migration?");
-  await migration.locator(".file-threads").getByRole("button", { name: "Comment", exact: true }).click();
+  await migration.locator(".file-threads").getByRole("button", { name: "Send comment now", exact: true }).click();
   await expect(migration.locator(".message.user")).toContainText("Why a migration?");
 
   const row = page.locator(`section.diff[data-path="${file}"] tr[data-line-key="old:7"]`);
