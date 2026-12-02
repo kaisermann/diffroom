@@ -26,8 +26,16 @@ export async function renderMermaid(source: string) {
     const mermaid = await loadRenderer();
     const { svg } = await mermaid.render(`review-diagram-${++nextDiagram}`, source);
     const doc = new DOMParser().parseFromString(svg, "image/svg+xml");
+    const root = doc.documentElement;
+    if (root.localName !== "svg") return null;
     const description = doc.querySelector("svg > desc")?.textContent?.trim() || doc.querySelector("svg > title")?.textContent?.trim();
-    return { src: `data:image/svg+xml;charset=utf-8,${encodeURIComponent(svg)}`, description };
+    const [, , width, height] = root.getAttribute("viewBox")?.trim().split(/\s+/).map(Number) ?? [];
+    if (Number.isFinite(width) && width > 0 && Number.isFinite(height) && height > 0) {
+      // Give the replaced image intrinsic dimensions so small diagrams stay at their drawn size.
+      root.setAttribute("width", String(width));
+      root.setAttribute("height", String(height));
+    }
+    return { src: `data:image/svg+xml;charset=utf-8,${encodeURIComponent(root.outerHTML)}`, description };
   } catch {
     return null;
   }

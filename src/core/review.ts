@@ -7,7 +7,7 @@ import { MEDIA_DIR, MEDIA_URL, aspectParts, isSkipped, parseAspect } from "./asp
 import { readSource } from "./source.ts";
 import * as git from "./git.ts";
 import { formatThreads, readThreadsFile } from "./threads.ts";
-import { readOverview } from "./overview.ts";
+import { patchHash, readOverview } from "./overview.ts";
 import { carryViewed } from "./viewed.ts";
 import type { DiffFile, Review, RoundInfo, Thread, ThreadRef } from "./types.ts";
 
@@ -82,7 +82,9 @@ const SOURCE_READS = 8;
  * `Review`, which has only the diff's own lines.
  */
 export interface LoadedRound {
-  review: Review;
+  review: Omit<Review, "overview">;
+  /** Identity of the round diff used to validate fresh reports. */
+  patchHash: string;
   newVersions: { diff: Map<string, string[]>; fullDiff: Map<string, string[]> };
 }
 
@@ -96,7 +98,9 @@ async function eachLimited<T>(items: T[], limit: number, fn: (item: T) => Promis
 }
 
 export async function loadReview(targetDir: string, round: string, opts: { full?: boolean } = {}): Promise<Review> {
-  return (await loadRound(targetDir, round, opts)).review;
+  const { review, patchHash } = await loadRound(targetDir, round, opts);
+  const overview = await readOverview(path.join(targetDir, round), patchHash, review.diff.map((file) => file.path));
+  return { ...review, overview };
 }
 
 export async function loadRound(targetDir: string, round: string, opts: { full?: boolean } = {}): Promise<LoadedRound> {
@@ -125,7 +129,6 @@ export async function loadRound(targetDir: string, round: string, opts: { full?:
   const diff = await load(patch.toString("utf8"), newVersions.diff);
   const incremental = meta.kind === "incremental";
   const fullDiff = opts.full && incremental ? await load(await readOptional(path.join(dir, "full.patch")), newVersions.fullDiff) : undefined;
-  const overview = await readOverview(dir, patch, diff.map((file) => file.path));
 
   const threads = new Map<string, Thread[]>();
   const thread = (ref: ThreadRef): Thread | null => {
@@ -145,7 +148,7 @@ export async function loadRound(targetDir: string, round: string, opts: { full?:
     .filter((spec) => !names.includes(spec.file))
     .map((spec) => spec.question);
   const rounds = listRounds(targetDir).map((id) => roundInfo(targetDir, id));
-  const review: Review = {
+  const review: LoadedRound["review"] = {
     subject: meta.subject,
     createdAt: meta.createdAt,
     round: rounds.find((r) => r.id === round) ?? roundInfo(targetDir, round),
@@ -155,9 +158,8 @@ export async function loadRound(targetDir: string, round: string, opts: { full?:
     declared: specs.length,
     diff,
     fullDiff,
-    overview,
   };
-  return { review, newVersions };
+  return { review, patchHash: patchHash(patch), newVersions };
 }
 
 /** The reviewed project for a target directory at its standard place, `<project>/.mex/reviews/<target>`. */

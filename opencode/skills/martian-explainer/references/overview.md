@@ -9,7 +9,7 @@ mex overview impact --review "$target" --round "$round" < impact.json
 
 ## Home
 
-Name what changed in a few words. Choose `nodes` for a simple concept map or `mermaid` when the shape of the diagram explains something important. Use one visual per report. Label arrows with verbs and show only relationships supported by the patch. Do not restate arrow labels in the nodes. Use `other` for useful changes outside the diagram, such as a formatting change in the same file.
+Name what changed in a few words. Set exactly one of `nodes` (a short concept map), `mermaid` (one diagram), or `sections` (a notebook). Use `other` for useful changes outside the explanation, such as a formatting change in the same file.
 
 For `nodes`, use up to four concepts with one short note each. Changed concepts need a `file` from `diff.patch`. Use the new path for renamed files and the old path for deletions. The UI lists changed files that are not referenced in the map.
 
@@ -27,7 +27,7 @@ For `nodes`, use up to four concepts with one short note each. Changed concepts 
 }
 ```
 
-For Mermaid, use a `flowchart` for branches or subsystem relationships, `sequenceDiagram` for the order of handoffs, `stateDiagram-v2` for lifecycle changes, `erDiagram` or `classDiagram` for data and type relationships, or `timeline` for changes ordered in time. Keep labels short enough for a phone. Put raw Mermaid text in `source`, without code fences, frontmatter, directives, links, or images. Give `description` a concise text equivalent for screen readers. Put the patch paths that support the diagram in `files`; Martian shows them as links next to the diagram.
+For Mermaid, put raw diagram text in `source`, without code fences, frontmatter, directives, links, or images. Give `description` a concise text equivalent. Put the supporting paths from `diff.patch` in `files`; Martian shows them as links beside the diagram.
 
 ```json
 {
@@ -39,6 +39,54 @@ For Mermaid, use a `flowchart` for branches or subsystem relationships, `sequenc
       "description": "The order row calls the API after confirmation. The API reports whether it updated a pending row. The row warns if nothing changed.",
       "files": ["src/ui/OrderRow.tsx", "src/api/orders.ts"]
     }
+  }
+}
+```
+
+For a notebook, add an optional one-sentence `intro` and one to six ordered `sections`. Each section has a `title`, an optional `note`, and one of these kinds:
+
+- `diagram`: set `mermaid` to the same object as above. Add another diagram section when it answers a different question.
+- `example`: write a short `prompt` for the choice and two to five `cases` with distinct `label`s. The first is selected initially. Each case has a `result`, one to six ordered `steps`, and supporting `files` from `diff.patch`. The browser displays the authored cases; the report contains data only.
+- `pending`: reserve a section by title while writing it. Publish the outline first when the work will take time, then resubmit the complete notebook snapshot whenever a section is ready. Keep existing sections in the snapshot; replace the pending entry in place. Remove a placeholder if you decide its section isn't needed. Reuse the same patch hash unless the round’s diff changes.
+
+Open the review before writing the notebook so the reviewer can use Changes immediately. Save sections as they become useful instead of waiting for the whole notebook. Home marks pending sections in place and shows a New badge elsewhere in the review when content arrives.
+
+```json
+{
+  "patch": "<SHA-256 of diff.patch>",
+  "content": {
+    "title": "Cancelling a pending order",
+    "intro": "The order row asks for confirmation before it sends a cancellation request.",
+    "sections": [
+      {
+        "kind": "example",
+        "title": "What happens at confirmation?",
+        "prompt": "Choose a response",
+        "cases": [
+          {
+            "label": "Confirm",
+            "result": "The pending order is cancelled.",
+            "steps": ["The order row calls the API.", "The API updates the row if it is still pending."],
+            "files": ["src/ui/OrderRow.tsx", "src/api/orders.ts"]
+          },
+          {
+            "label": "Decline",
+            "result": "No request is sent.",
+            "steps": ["The order row stops at the confirmation check."],
+            "files": ["src/ui/OrderRow.tsx"]
+          }
+        ]
+      },
+      {
+        "kind": "diagram",
+        "title": "Where is eligibility checked?",
+        "mermaid": {
+          "source": "flowchart TD\nAPI[Orders API] -->|updates only pending rows| DB[(Orders table)]",
+          "description": "The Orders API applies the pending-only condition in the database update.",
+          "files": ["src/api/orders.ts"]
+        }
+      }
+    ]
   }
 }
 ```

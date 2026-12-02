@@ -22,6 +22,66 @@ test("Home links to the round delta and an earlier round falls back to the file 
   await expect(page.getByRole("heading", { name: "Cancelling an order" })).toHaveCount(0);
 });
 
+test("notebook sections arrive during review without stealing focus or losing a comment draft", async ({ page, mex }) => {
+  const file = "src/ui/OrderRow.tsx";
+  const patch = createHash("sha256").update(await readFile(path.join(mex.dir, "02", "diff.patch"))).digest("hex");
+  const publish = (sections: unknown[]) => {
+    const saved = spawnSync(
+      process.execPath,
+      [path.resolve("dist/cli.js"), "overview", "map", "--review", mex.dir, "--round", "02"],
+      { input: JSON.stringify({ patch, content: { title: "Cancellation notebook", sections } }), encoding: "utf8" },
+    );
+    expect(saved.status, saved.stderr).toBe(0);
+  };
+  const cancellation = { kind: "pending", title: "Cancellation example" };
+  const lifecycle = { kind: "pending", title: "Order states" };
+  const example = {
+    ...cancellation,
+    kind: "example",
+    prompt: "Choose a response",
+    cases: [
+      { label: "Confirm", result: "Send the request", steps: ["Call the API."], files: [file] },
+      { label: "Decline", result: "No request sent", steps: ["Stop at confirmation."], files: [file] },
+    ],
+  };
+  publish([cancellation, lifecycle]);
+  await page.goto(`${mex.url}home`);
+  const home = page.getByRole("link", { name: "Home", exact: true });
+  const draft = page.getByText("Draft · Sections will appear here as they’re ready.");
+  await expect(draft).toBeVisible();
+  await expect(page.getByText("Being written", { exact: true })).toHaveCount(2);
+  await page.getByRole("link", { name: "View 2 files in Changes" }).click();
+  const diff = page.locator(`section.diff[data-path="${file}"]`);
+  await diff.getByRole("button", { name: "Comment on file" }).click();
+  const composer = diff.locator(".file-threads textarea");
+  await composer.fill("Keep this draft while the notebook loads.");
+  await expect(home).not.toContainText("New");
+
+  publish([example, lifecycle]);
+  await expect(home).toContainText("New");
+  await expect(page).toHaveTitle(/^New in Home/);
+  await expect(page).toHaveURL(/\/code\?/);
+  await expect(composer).toHaveValue("Keep this draft while the notebook loads.");
+  await expect(composer).toBeFocused();
+  await home.click();
+  await expect(home).not.toContainText("New");
+  await expect(page).not.toHaveTitle(/^New in Home/);
+  await expect(draft).toBeVisible();
+  await expect(page.getByText("Being written", { exact: true })).toHaveCount(1);
+  const decline = page.getByRole("radio", { name: "Decline" });
+  await decline.check();
+
+  publish([example, {
+    ...lifecycle,
+    kind: "diagram",
+    mermaid: { source: "stateDiagram-v2\nPending --> Cancelled", description: "Pending can become cancelled.", files: [file] },
+  }]);
+  await expect(page.getByRole("img", { name: "Pending can become cancelled." })).toBeVisible();
+  await expect(draft).toHaveCount(0);
+  await expect(decline).toBeChecked();
+  await expect(home).not.toContainText("New");
+});
+
 test("an explicit Impact report loads live and a mismatched report cannot overwrite it", async ({ page, mex }) => {
   await page.goto(`${mex.url}impact`);
   await expect(page.getByRole("heading", { name: "Workspace search not run" })).toBeVisible();
@@ -79,4 +139,63 @@ test("a Mermaid sequence replaces the concept map, with evidence links even if r
   await expect(page.getByText("Could not render the diagram.", { exact: false })).toBeVisible();
   await expect(image).toHaveCount(0);
   await expect(evidence).toBeVisible();
+});
+
+test("the Home notebook shows separate diagrams and changes the example and its evidence from the keyboard", async ({ page, mex }) => {
+  const row = "src/ui/OrderRow.tsx";
+  const api = "src/api/orders.ts";
+  const patch = createHash("sha256").update(await readFile(path.join(mex.dir, "02", "diff.patch"))).digest("hex");
+  const sections = [
+    {
+      kind: "example",
+      title: "What happens at confirmation?",
+      prompt: "Choose a response",
+      cases: [
+        { label: "Confirm", result: "Order cancelled", steps: ["Send the request."], files: [api] },
+        { label: "Decline", result: "No request sent", steps: ["Stop at confirmation."], files: [row] },
+      ],
+    },
+    {
+      kind: "diagram",
+      title: "Who sends the request?",
+      mermaid: { source: "sequenceDiagram\nRow->>API: Cancel", description: "The row asks the API to cancel.", files: [row] },
+    },
+    {
+      kind: "diagram",
+      title: "What state can change?",
+      mermaid: { source: "stateDiagram-v2\nPending --> Cancelled", description: "Only pending can become cancelled.", files: [api] },
+    },
+  ];
+  const write = () => spawnSync(
+    process.execPath,
+    [path.resolve("dist/cli.js"), "overview", "map", "--review", mex.dir, "--round", "02"],
+    { input: JSON.stringify({ patch, content: { title: "Cancellation notebook", sections } }), encoding: "utf8" },
+  );
+  sections[0].cases![1].files = ["outside-the-patch.ts"];
+  const rejected = write();
+  expect(rejected.status, rejected.stderr).toBe(1);
+  sections[0].cases![1].files = [row];
+  const saved = write();
+  expect(saved.status, saved.stderr).toBe(0);
+
+  await page.setViewportSize({ width: 320, height: 812 });
+  await page.goto(`${mex.url}home`);
+  const example = page.getByRole("region", { name: "What happens at confirmation?" });
+  await expect(example.getByRole("heading", { name: "Order cancelled" })).toBeVisible();
+  await expect(example.getByRole("link", { name: `${api} patch` })).toBeVisible();
+  await example.getByRole("radio", { name: "Confirm" }).focus();
+  await page.keyboard.press("ArrowRight");
+  await expect(example.getByRole("radio", { name: "Decline" })).toBeChecked();
+  await expect(example.getByRole("status")).toHaveText("No request sent");
+  await expect(example.getByText("Stop at confirmation.")).toBeVisible();
+  await expect(example.getByRole("link", { name: `${api} patch` })).toHaveCount(0);
+
+  for (const name of ["The row asks the API to cancel.", "Only pending can become cancelled."]) {
+    const diagram = page.getByRole("img", { name });
+    await expect.poll(() => diagram.evaluate((image: HTMLImageElement) => image.naturalWidth)).toBeGreaterThan(0);
+  }
+  await expect(page.getByRole("heading", { name: "Files outside the map" })).toHaveCount(0);
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(320);
+  await example.getByRole("link", { name: `${row} patch` }).click();
+  await expect(page).toHaveURL(/\/code\?round=02&diff=round#file-src:2Fui:2FOrderRow.tsx$/);
 });

@@ -13,13 +13,30 @@ export type MapNode = {
   backToPrevious?: string;
 };
 
-/** The agent's short map of the round, without the longer review explanation. */
+/** A Mermaid diagram and the changed files that support it. */
+export type MapDiagram = { source: string; description: string; files: string[] };
+
+/** The result, trace, and evidence for one input to an illustrated example. */
+export type ExampleCase = { label: string; result: string; steps: string[]; files: string[] };
+
+/** One question and its diagram or interactive example. */
+export type NotebookSection = {
+  title: string;
+  note?: string;
+} & (
+  | { kind: "diagram"; mermaid: MapDiagram }
+  | { kind: "example"; prompt: string; cases: ExampleCase[] }
+  | { kind: "pending" }
+);
+
+/** The agent's map or notebook for the exact patch of a round. */
 export type ChangeMap = {
   title: string;
   other?: { note: string; file: string }[];
 } & (
   | { nodes: MapNode[] }
-  | { mermaid: { source: string; description: string; files: string[] } }
+  | { mermaid: MapDiagram }
+  | { intro?: string; sections: NotebookSection[] }
 );
 
 /** An opt-in report of what the agent inspected beyond the patch. */
@@ -49,21 +66,32 @@ const isTextList = (value: unknown): value is string[] => Array.isArray(value) &
 
 function isChangeMap(value: unknown, files: Set<string>): value is ChangeMap {
   const isFile = (file: unknown) => isText(file) && files.has(file);
+  const isEvidence = (list: unknown) =>
+    isTextList(list) && list.length > 0 && new Set(list).size === list.length && list.every(isFile);
+  const isDiagram = (diagram: unknown) =>
+    isObject(diagram) && isMermaidSource(diagram.source) && isText(diagram.description) && isEvidence(diagram.files);
+  const isExampleCase = (choice: unknown) =>
+    isObject(choice) && isText(choice.label) && isText(choice.result) &&
+    isTextList(choice.steps) && choice.steps.length >= 1 && choice.steps.length <= 6 && isEvidence(choice.files);
+  const isSection = (section: unknown) => {
+    if (!isObject(section) || !isText(section.title) || (section.note !== undefined && !isText(section.note))) return false;
+    if (section.kind === "pending") return section.mermaid === undefined && section.cases === undefined;
+    if (section.kind === "diagram") return isDiagram(section.mermaid);
+    if (section.kind !== "example" || !isText(section.prompt)) return false;
+    const cases = section.cases;
+    return Array.isArray(cases) && cases.length >= 2 && cases.length <= 5 && cases.every(isExampleCase) &&
+      new Set(cases.map((choice) => choice.label.trim())).size === cases.length;
+  };
   if (!isObject(value) || !isText(value.title)) return false;
-  const { nodes, mermaid, other } = value;
+  const { nodes, mermaid, intro, other, sections } = value;
   if (other !== undefined && !(
     Array.isArray(other) && other.every((item) => isObject(item) && isText(item.note) && isFile(item.file))
   )) return false;
-  if (mermaid !== undefined) {
-    return nodes === undefined &&
-      isObject(mermaid) &&
-      isMermaidSource(mermaid.source) &&
-      isText(mermaid.description) &&
-      isTextList(mermaid.files) &&
-      mermaid.files.length > 0 &&
-      new Set(mermaid.files).size === mermaid.files.length &&
-      mermaid.files.every(isFile);
+  if (sections !== undefined) {
+    return nodes === undefined && mermaid === undefined && (intro === undefined || isText(intro)) &&
+      Array.isArray(sections) && sections.length >= 1 && sections.length <= 6 && sections.every(isSection);
   }
+  if (mermaid !== undefined) return nodes === undefined && isDiagram(mermaid);
   if (!Array.isArray(nodes) || nodes.length === 0 || nodes.length > 4) return false;
   return nodes.every((node, index) =>
     isObject(node) &&
@@ -118,8 +146,7 @@ export function checkOverview<K extends OverviewKind>(
 }
 
 /** Reads round-local reports without making a missing or malformed report hide the diff. */
-export async function readOverview(dir: string, patch: Buffer, paths: string[]) {
-  const hash = patchHash(patch);
+export async function readOverview(dir: string, hash: string, paths: string[]) {
   const files = new Set(paths);
   const read = async <K extends OverviewKind>(kind: K): Promise<Overview<OverviewContent[K]>> => {
     try {
