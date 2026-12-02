@@ -8,6 +8,7 @@ import { readSource } from "./source.ts";
 import * as git from "./git.ts";
 import { formatThreads, readThreadsFile } from "./threads.ts";
 import { readOverview } from "./overview.ts";
+import { carryViewed } from "./viewed.ts";
 import type { DiffFile, Review, RoundInfo, Thread, ThreadRef } from "./types.ts";
 
 /**
@@ -305,16 +306,17 @@ export async function startReview(opts: StartOptions): Promise<StartResult> {
   if (!fullPatch.trim()) throw new Error("empty diff");
 
   const prevId = listRounds(targetDir).at(-1);
-  const prev = prevId ? readMetaSync(path.join(targetDir, prevId)) : null;
+  const prevDir = prevId ? path.join(targetDir, prevId) : undefined;
+  const prev = prevDir ? readMetaSync(prevDir) : null;
+  const prevFullPatch = prevDir ? await fullPatchOf(prevDir) : "";
   const unchanged = async (): Promise<StartResult> => {
     await writeCurrent(opts.projectDir, name);
-    const prevDir = path.join(targetDir, prevId!);
     if (!prev!.diffOnly || opts.diffOnly) return describeRound(targetDir, prevId!, opts, true);
-    await dropDiffOnly(prevDir);
-    await copyFile(promptFor(prev!, opts), path.join(prevDir, "aspects.md"));
+    await dropDiffOnly(prevDir!);
+    await copyFile(promptFor(prev!, opts), path.join(prevDir!, "aspects.md"));
     return describeRound(targetDir, prevId!, opts);
   };
-  if (prevId && !opts.full && (await fullPatchOf(path.join(targetDir, prevId))) === fullPatch) return unchanged();
+  if (prevId && !opts.full && prevFullPatch === fullPatch) return unchanged();
 
   const meta: ReviewMeta = { subject: opts.subject, createdAt: new Date().toISOString(), kind: "full", base, head, diffOnly: opts.diffOnly || undefined, branch: await reviewedBranch(opts, head) };
   let patch = fullPatch;
@@ -349,6 +351,7 @@ export async function startReview(opts: StartOptions): Promise<StartResult> {
     await writeFile(path.join(dir, "full.patch"), fullPatch);
     await writeFile(path.join(dir, "previous.md"), await previousRound(targetDir, prevId!));
   }
+  if (prevDir) carryViewed(prevDir, dir, prevFullPatch, fullPatch);
   await writeFile(path.join(dir, "review.json"), JSON.stringify(meta, null, 2) + "\n");
   if (!meta.diffOnly) await copyFile(promptFor(meta, opts), path.join(dir, "aspects.md"));
   if (head) await git.pin(opts.projectDir, refs + id, head);

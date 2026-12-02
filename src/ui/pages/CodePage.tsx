@@ -11,7 +11,8 @@ import { FileTree, buildTree, treeFiles } from "../components/FileTree.tsx";
 import { useSelectionPopover } from "../components/TextComments.tsx";
 import { openFinishDialog } from "../components/FinishDialog.tsx";
 import { focusRequest } from "../threadFocus.ts";
-import type { DiffFile } from "../../core/types.ts";
+import { fileRole, fileRoles, type FileRole } from "../fileRole.ts";
+import type { DiffFile, DiffStatus } from "../../core/types.ts";
 import { anchorFile, isFullComparison } from "../../core/anchor.ts";
 import { changeCount } from "../../core/diff.ts";
 import { ArrowDownIcon, ArrowUpIcon, SidebarIcon, SplitIcon, UnifiedIcon, XmarkIcon } from "../icons.tsx";
@@ -25,6 +26,14 @@ import { ArrowDownIcon, ArrowUpIcon, SidebarIcon, SplitIcon, UnifiedIcon, XmarkI
  */
 /** Shows where the keyboard has taken the reader: the nav marks of styles.css, hidden again by a press elsewhere. */
 const showNavMarks = () => document.documentElement.classList.add("nav-marks");
+
+const statuses: Record<DiffStatus, string> = {
+  added: "Added",
+  modified: "Modified",
+  deleted: "Deleted",
+  renamed: "Renamed",
+  copied: "Copied",
+};
 
 export function CodePage() {
   const review = useReview();
@@ -54,14 +63,30 @@ export function CodePage() {
   const allFiles = createMemo(() => treeFiles(buildTree(shown().diff)));
   const [query, setQuery] = createSignal("");
   const [hideViewed, setHideViewed] = createSignal(false);
+  const [role, setRole] = createSignal("");
+  const [status, setStatus] = createSignal("");
+  const roles = createMemo(() => new Map(allFiles().map((file) => [file.path, fileRole(file)])));
+  const filtering = () => !!(query().trim() || role() || status() || hideViewed());
   const files = createMemo(() => {
     const q = query().trim().toLowerCase();
-    return allFiles().filter((f) => (!q || f.path.toLowerCase().includes(q)) && !(hideViewed() && viewed.isViewed(f)));
+    return allFiles().filter((file) =>
+      (!q || file.path.toLowerCase().includes(q)) &&
+      (!role() || roles().get(file.path) === role()) &&
+      (!status() || file.status === status()) &&
+      (!hideViewed() || !viewed.isViewed(file)),
+    );
   });
+  const clearFilters = () => {
+    setQuery("");
+    setHideViewed(false);
+    setRole("");
+    setStatus("");
+  };
   const tree = createMemo(() => buildTree(files()));
   // For the "change N of M" of the toolbar: a collapsed file does not render its changes.
   const changeCounts = createMemo(() => new Map(files().map((f) => [f.path, changeCount(f)])));
-  const viewedCount = () => allFiles().filter(viewed.isViewed).length;
+  const viewedCount = createMemo(() => allFiles().filter(viewed.isViewed).length);
+  const unviewedFiles = createMemo(() => files().filter((file) => !viewed.isViewed(file)));
   const totals = () => {
     const list = allFiles();
     return {
@@ -74,11 +99,13 @@ export function CodePage() {
 
   // Collapsed files: generated and viewed ones by default; toggling sets it explicitly.
   const [openState, setOpenState] = createStore<Record<string, boolean>>({});
-  const isOpen = (f: DiffFile) => openState[f.path] ?? !(f.noise || viewed.isViewed(f));
+  const openKey = (f: DiffFile) => `${shown().round}:${f.key}`;
+  const isOpen = (f: DiffFile) => openState[openKey(f)] ?? !(f.noise || viewed.isViewed(f));
   const setOpen = (f: DiffFile, open: boolean) => {
-    setOpenState(f.path, open);
+    setOpenState(openKey(f), open);
     if (open) nav.opened(f.path);
   };
+  const anyOpen = () => files().some(isOpen);
 
   const [sidebar, setSidebar] = createSignal(stored("mex.sidebar") !== "closed");
   const [width, setWidth] = createSignal(Number(stored("mex.sidebarWidth")) || 300);
@@ -268,7 +295,7 @@ export function CodePage() {
     const start = from ? list.indexOf(from) + 1 : 0;
     const next = [...list.slice(start), ...list.slice(0, start)].find((f) => !viewed.isViewed(f));
     if (next) select(next);
-    else say("All files are viewed");
+    else say(filtering() ? "No unviewed files match the filters" : "All files are viewed");
   };
 
   /** Selects the lines of the current change, from its first `+` to its last (a shift+click), and opens the composer. */
@@ -373,7 +400,10 @@ export function CodePage() {
     on(allFiles, (list) => {
       const hash = location.hash.slice(1);
       const file = hash && list.find((f) => fileAnchor(f.path) === hash);
-      if (file) requestAnimationFrame(() => select(file));
+      if (file) requestAnimationFrame(() => {
+        if (!files().includes(file)) clearFilters();
+        select(file);
+      });
     }),
   );
 
@@ -390,10 +420,7 @@ export function CodePage() {
     const file = allFiles().find((f) => f.path === path);
     if (!file) return;
     untrack(() => {
-      if (!files().includes(file)) {
-        setQuery("");
-        setHideViewed(false);
-      }
+      if (!files().includes(file)) clearFilters();
       setOpen(file, true);
     });
   });
@@ -457,6 +484,7 @@ export function CodePage() {
                   ref={filter}
                   class="file-filter"
                   type="search"
+                  aria-label="Filter by file path"
                   placeholder="Filter files  /"
                   value={query()}
                   onInput={(e) => setQuery(e.currentTarget.value)}
@@ -475,6 +503,40 @@ export function CodePage() {
                   <input type="checkbox" checked={hideViewed()} onChange={(e) => setHideViewed(e.currentTarget.checked)} />
                   unviewed
                 </label>
+              </div>
+              <div class="file-filters">
+                <label>
+                  File role
+                  <select value={role()} onChange={(e) => setRole(e.currentTarget.value)}>
+                    <option value="">All roles</option>
+                    <For each={Object.keys(fileRoles) as FileRole[]}>{(key) => <option value={key}>{fileRoles[key]}</option>}</For>
+                  </select>
+                </label>
+                <label>
+                  Git status
+                  <select value={status()} onChange={(e) => setStatus(e.currentTarget.value)}>
+                    <option value="">All statuses</option>
+                    <For each={Object.keys(statuses) as DiffStatus[]}>{(key) => <option value={key}>{statuses[key]}</option>}</For>
+                  </select>
+                </label>
+              </div>
+              <Show when={filtering()}>
+                <div class="file-filter-summary">
+                  <span role="status">{files().length} of {allFiles().length} files match</span>
+                  <button class="link-button" onClick={() => { clearFilters(); filter.focus(); }}>Clear filters</button>
+                </div>
+              </Show>
+              <div class="file-list-actions" role="group" aria-label="Actions for matching files">
+                <button class="button" disabled={!unviewedFiles().length} onClick={() => markViewedInTree(unviewedFiles(), true)}>
+                  Mark viewed
+                </button>
+                <button class="button" disabled={!files().length} onClick={() => {
+                  const open = !anyOpen();
+                  nav.stay(() => {
+                    for (const file of files()) setOpen(file, open);
+                  });
+                  track();
+                }}>{anyOpen() ? "Collapse diffs" : "Expand diffs"}</button>
               </div>
             </div>
             <div class="tree-scroll">
@@ -593,8 +655,8 @@ export function CodePage() {
             </For>
             <Show when={files().length > 0}>
               <div class="code-end muted">
-                <Show when={viewedCount() < allFiles().length} fallback={<span>Every file is viewed.</span>}>
-                  {allFiles().length - viewedCount()} not viewed yet. <button class="link-button" onClick={nextUnviewed}>Go to the next one</button> <kbd>u</kbd>
+                <Show when={unviewedFiles().length} fallback={<span>{filtering() ? "Every matching file is viewed." : "Every file is viewed."}</span>}>
+                  {unviewedFiles().length} not viewed yet. <button class="link-button" onClick={nextUnviewed}>Go to the next one</button> <kbd>u</kbd>
                 </Show>
               </div>
             </Show>

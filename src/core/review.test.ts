@@ -1,12 +1,13 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { mkdir, mkdtemp, readFile, readdir, utimes, writeFile } from "node:fs/promises";
+import { chmod, mkdir, mkdtemp, readFile, readdir, utimes, writeFile } from "node:fs/promises";
 import { existsSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { git } from "./git.ts";
 import { currentTarget, listRounds, loadReview, loadRound, startReview } from "./review.ts";
 import { THREADS_FILE } from "./threads.ts";
+import { readViewed, setViewed, setViewedLines } from "./viewed.ts";
 
 async function project() {
   const dir = await mkdtemp(path.join(tmpdir(), "mex-"));
@@ -88,6 +89,33 @@ test("a diff on stdin always gives a full round", async () => {
   assert.equal(r2.round.kind, "full");
   assert.equal(r2.round.id, "02");
   assert.equal(existsSync(path.join(dir, ".mex", "reviews", "staged-changes", "02", "full.patch")), false);
+});
+
+test("a new round keeps marks on unchanged whole-change patches and resets edited files", async () => {
+  const { dir, opts } = await project();
+  await writeFile(path.join(dir, "a.txt"), "one\nTWO\nthree\n");
+  await writeFile(path.join(dir, "b.txt"), "preserve this mark\n");
+  await writeFile(path.join(dir, "c.txt"), "one\ntwo\n");
+  await writeFile(path.join(dir, "d.txt"), "becomes executable\n");
+  const first = await startReview(opts);
+  const keys = new Map((await loadReview(path.dirname(first.dir), "01")).diff.map((file) => [file.path, file.key]));
+  const a = keys.get("a.txt")!;
+  const b = keys.get("b.txt")!;
+  const c = keys.get("c.txt")!;
+  const d = keys.get("d.txt")!;
+  setViewed(first.dir, [a, b, d], true);
+  setViewedLines(first.dir, c, ["new:1"], true);
+
+  await writeFile(path.join(dir, "a.txt"), "one\nTwo again\nthree\n");
+  await chmod(path.join(dir, "d.txt"), 0o755);
+  const second = await startReview(opts);
+  assert.equal(second.round.kind, "incremental");
+  assert.deepEqual(readViewed(second.dir), { files: [b], lines: { [c]: ["new:1"] } });
+  assert.deepEqual(readViewed(first.dir), { files: [a, b, d].sort(), lines: { [c]: ["new:1"] } });
+
+  setViewed(second.dir, [b], false);
+  const third = await startReview({ ...opts, full: true });
+  assert.deepEqual(readViewed(third.dir), { files: [], lines: { [c]: ["new:1"] } });
 });
 
 test("reuse and clear manage the generated aspects and media of the latest round", async () => {

@@ -90,7 +90,7 @@ test("a file with every hunk viewed counts as viewed", async ({ page, mex }) => 
 test("a tick taken back at once stays taken back", async ({ page, mex }) => {
   // The answer to the first request comes after the second one was sent.
   let first = true;
-  await page.route("**/api/viewed/lines", async (route) => {
+  await page.route(/\/api\/viewed\/lines\?round=02$/, async (route) => {
     const slow = first;
     first = false;
     const response = await route.fetch();

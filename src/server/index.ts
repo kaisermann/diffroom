@@ -13,7 +13,7 @@ import { THREADS_FILE } from "../core/threads.ts";
 import { VIEWED_FILE, readViewed, setViewedLines, setViewed } from "../core/viewed.ts";
 import { isFullComparison, parseAnchor, rangeStart } from "../core/anchor.ts";
 import { layoutSlots } from "../core/expand.ts";
-import type { Anchor, Draft, InRound, Review, Source, Thread, ThreadsState } from "../core/types.ts";
+import type { Anchor, Draft, InRound, Review, Source, Thread, ThreadsState, ViewedState } from "../core/types.ts";
 import { Comments, HttpError } from "./comments.ts";
 import { Answerer } from "./answerer.ts";
 import { AgentWatch } from "./agentWatch.ts";
@@ -219,7 +219,10 @@ export async function startServer(opts: ServerOptions): Promise<ServerInfo> {
         commentsOf(writableRound(body.round)).editPending(Number(pendingMatch[1]), body.text === null ? null : requireText(body.text));
         return json(res, { ok: true });
       }
-      if (route === "GET /api/viewed") return json(res, readViewed(path.join(opts.reviewDir, roundParam(url))));
+      if (route === "GET /api/viewed") {
+        const round = roundParam(url);
+        return json(res, { ...readViewed(path.join(opts.reviewDir, round)), round } satisfies InRound<ViewedState>);
+      }
       if (route === "POST /api/viewed") {
         const body = await readJson<{ keys: unknown; viewed: unknown }>(req);
         const keys = Array.isArray(body.keys) ? body.keys.filter((k): k is string => typeof k === "string" && !!k) : [];

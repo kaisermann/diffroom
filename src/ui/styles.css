@@ -1737,17 +1737,22 @@ body.resizing {
 .filter-row {
   display: flex;
   align-items: center;
-  gap: 8px;
+  gap: var(--space-2);
+}
+.file-filter,
+.file-filters select {
+  min-width: 0;
+  min-height: var(--control-h);
+  font: inherit;
+  font-size: 13px;
+  padding-inline: var(--space-2);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  background-color: var(--bg);
+  color: var(--fg);
 }
 .file-filter {
   flex: 1;
-  min-width: 0;
-  height: var(--control-h);
-  font: inherit;
-  font-size: 13px;
-  padding: 0 8px;
-  border: 1px solid var(--border);
-  border-radius: var(--radius-sm);
 }
 /* Inputs: Vercel's focus, a darker edge and a soft ring instead of a hard outline. */
 .file-filter:focus,
@@ -1765,6 +1770,45 @@ body.resizing {
   color: var(--fg-muted);
   white-space: nowrap;
   cursor: pointer;
+}
+.file-filters {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--space-2);
+  margin-block-start: var(--space-3);
+}
+.file-filters label {
+  display: grid;
+  gap: var(--space-1);
+}
+.file-filters label,
+.file-filter-summary {
+  color: var(--fg-muted);
+  font-size: 12px;
+}
+.file-filter-summary,
+.file-list-actions {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+  margin-block-start: var(--space-3);
+}
+.file-filter-summary {
+  justify-content: space-between;
+}
+@media (pointer: coarse) {
+  .file-filter,
+  .file-filters select,
+  .file-list-actions .button,
+  .file-filter-summary .link-button,
+  .hide-viewed {
+    min-height: 44px;
+  }
+  .file-filter,
+  .file-filters select {
+    font-size: 16px;
+  }
 }
 .tree-scroll {
   flex: 1;
@@ -3309,6 +3353,7 @@ body.selecting-lines * {
     position: static;
     width: auto;
     max-height: 50vh;
+    overflow-y: auto;
   }
   .code-layout.sidebar-closed .sidebar-panel {
     display: none;
@@ -3327,7 +3372,8 @@ body.selecting-lines * {
     padding-left: 0;
   }
   .tree-scroll {
-    min-height: 0;
+    flex: 1 0 auto;
+    overflow: visible;
   }
   .sidebar-resize {
     display: none;
