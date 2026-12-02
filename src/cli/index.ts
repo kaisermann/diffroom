@@ -3,12 +3,15 @@
 
 import { parseArgs } from "node:util";
 import { spawn } from "node:child_process";
+import { randomUUID } from "node:crypto";
 import { existsSync } from "node:fs";
 import { copyFile, mkdir, readFile, rename, writeFile } from "node:fs/promises";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { REVIEWS_DIR, aspectSpecs, currentTarget, listRounds, roundInfo, startReview, type StartResult } from "../core/review.ts";
 import { checkAspect } from "../core/aspect.ts";
+import { parseDiff } from "../core/diff.ts";
+import { checkOverview, patchHash } from "../core/overview.ts";
 import { formatThreads, readThreadsFile } from "../core/threads.ts";
 import { MAIN, WORKTREE } from "../core/git.ts";
 import { startServer, defaultUiDir, AGENTS, SERVER_INFO_FILE, type ServerInfo } from "../server/index.ts";
@@ -29,6 +32,8 @@ const USAGE = `Usage:
   mex start --reuse [--clear]               keep the latest round's diff, refresh aspects.md; --clear also removes aspects/
   mex aspect <NN> < text                    save aspect NN of the latest round (its markdown on stdin); refused, with
                                             the reasons, when the text does not follow the aspect file format
+  mex overview <map|impact> --review <dir> --round NN < report.json
+                                            save an agent report for this round's diff.patch
   mex serve [--review <dir>] [--host H] [--port N] [--no-open] [--foreground] [--idle-timeout <minutes>] [--agent <claude|codex>]
                                             --agent: comments are answered by a headless session of that agent and
                                             shown as they are written (model: $MEX_ANSWER_MODEL, default the agent's
@@ -67,6 +72,8 @@ async function main(argv: string[]) {
       return start(rest);
     case "aspect":
       return aspect(rest);
+    case "overview":
+      return overview(rest);
     case "serve":
       return serve(rest);
     case "wait":
@@ -255,6 +262,34 @@ async function threads(args: string[]) {
   if (!round || !existsSync(path.join(dir, round))) fail(`mex threads: no round ${values.round ?? ""} in ${dir}`);
   const file = readThreadsFile(path.join(dir, round));
   process.stdout.write(formatThreads(round, file.threads, file.note));
+}
+
+async function overview(args: string[]) {
+  const { values, positionals } = parseArgs({
+    args,
+    options: { review: { type: "string" }, round: { type: "string" } },
+    allowPositionals: true,
+  });
+  const [kind] = positionals;
+  if (positionals.length !== 1 || (kind !== "map" && kind !== "impact") || !values.review || !values.round) {
+    fail("Usage: mex overview <map|impact> --review <dir> --round NN < report.json");
+  }
+  const dir = reviewDir(values.review);
+  const round = values.round.padStart(2, "0");
+  if (!listRounds(dir).includes(round)) fail(`mex overview: no round ${round} in ${dir}`);
+  const roundDir = path.join(dir, round);
+  const source = await readStdin();
+  const patch = await readFile(path.join(roundDir, "diff.patch"));
+  const files = new Set(parseDiff(patch.toString("utf8")).map((file) => file.path));
+  const result = checkOverview(kind, source, patchHash(patch), files);
+  if (result.status === "stale") fail("mex overview: patch hash does not match the round's diff.patch");
+  if (result.status !== "ready") fail("mex overview: invalid report shape or evidence file outside this round's diff.patch");
+
+  const target = path.join(roundDir, `${kind}.json`);
+  const temporary = path.join(roundDir, `.${kind}-${randomUUID()}.tmp`);
+  await writeFile(temporary, source);
+  await rename(temporary, target);
+  console.log(`mex: saved ${target}`);
 }
 
 /** The target directory: `--review`, else the one `mex start` last worked on. */

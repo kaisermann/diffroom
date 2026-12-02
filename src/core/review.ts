@@ -7,6 +7,7 @@ import { MEDIA_DIR, MEDIA_URL, aspectParts, isSkipped, parseAspect } from "./asp
 import { readSource } from "./source.ts";
 import * as git from "./git.ts";
 import { formatThreads, readThreadsFile } from "./threads.ts";
+import { readOverview } from "./overview.ts";
 import type { DiffFile, Review, RoundInfo, Thread, ThreadRef } from "./types.ts";
 
 /**
@@ -17,6 +18,7 @@ import type { DiffFile, Review, RoundInfo, Thread, ThreadRef } from "./types.ts"
  *   <target>/NN/review.json  {subject, createdAt, kind, since?, base?, head?, rebased?, baseMoved?}
  *   <target>/NN/diff.patch   what this round reviews
  *   <target>/NN/full.patch   incremental rounds: the whole change
+ *   <target>/NN/map.json and impact.json: optional, bound to diff.patch
  *   <target>/NN/previous.md  incremental rounds: the previous round's discussion, for the agent
  *   <target>/NN/aspects.md   the prompt file used for this round (a diff-only round has none)
  *   <target>/NN/aspects/NN-slug.md
@@ -101,8 +103,8 @@ export async function loadRound(targetDir: string, round: string, opts: { full?:
   const meta = readMetaSync(dir);
   const source = roundSource(targetDir, round);
   const newVersions: LoadedRound["newVersions"] = { diff: new Map(), fullDiff: new Map() };
-  const load = async (file: string, versions: Map<string, string[]>): Promise<DiffFile[]> => {
-    const diff = parseDiff(await readOptional(path.join(dir, file)));
+  const load = async (patch: string, versions: Map<string, string[]>): Promise<DiffFile[]> => {
+    const diff = parseDiff(patch);
     // The new versions are read while the diff is highlighted (a `git show` each).
     const read = source
       ? eachLimited(diff, SOURCE_READS, async (f) => {
@@ -115,9 +117,14 @@ export async function loadRound(targetDir: string, round: string, opts: { full?:
     await Promise.all([highlightDiff(diff), read]);
     return diff;
   };
-  const diff = await load("diff.patch", newVersions.diff);
+  const patch = await readFile(path.join(dir, "diff.patch")).catch((error: NodeJS.ErrnoException) => {
+    if (error.code === "ENOENT") return Buffer.alloc(0);
+    throw error;
+  });
+  const diff = await load(patch.toString("utf8"), newVersions.diff);
   const incremental = meta.kind === "incremental";
-  const fullDiff = opts.full && incremental ? await load("full.patch", newVersions.fullDiff) : undefined;
+  const fullDiff = opts.full && incremental ? await load(await readOptional(path.join(dir, "full.patch")), newVersions.fullDiff) : undefined;
+  const overview = await readOverview(dir, patch, diff.map((file) => file.path));
 
   const threads = new Map<string, Thread[]>();
   const thread = (ref: ThreadRef): Thread | null => {
@@ -147,6 +154,7 @@ export async function loadRound(targetDir: string, round: string, opts: { full?:
     declared: specs.length,
     diff,
     fullDiff,
+    overview,
   };
   return { review, newVersions };
 }

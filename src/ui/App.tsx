@@ -47,6 +47,7 @@ function Layout(props: { children?: JSX.Element }) {
       <div class="masthead" classList={{ finished: comments.state()?.finished }}>
         <header class="topbar">
           <nav class="topbar-nav">
+            <A href={review.link("/home")} activeClass="active">Home</A>
             {/* A diff-only round has no review to read: the tab stays in its place, so the bar does not jump, but leads nowhere. */}
             <Show
               when={!review()?.round.diffOnly}
@@ -79,6 +80,7 @@ function Layout(props: { children?: JSX.Element }) {
               Changes
               <Show when={fullFileCount()}>{(n) => <span class="count">{n()}</span>}</Show>
             </A>
+            <A href={review.link("/impact")} activeClass="active">Impact</A>
             {/* Only for projects that log decisions (the mex-breadcrumbs plugin): no extra UI for the rest. */}
             <Show when={decisions()?.entries.length}>
               {(n) => (
@@ -137,7 +139,9 @@ function Layout(props: { children?: JSX.Element }) {
         {(r) => (
           <div class="banner">
             This is round {r().round.id}, a past round: its discussion is read-only.{" "}
-            <A href={review.link("/", r().rounds.at(-1)!.id)}>Go to the latest round</A>
+            <A href={review.link(overviewPages.includes(location.pathname) ? location.pathname : "/", r().rounds.at(-1)!.id)}>
+              Go to the latest round
+            </A>
           </div>
         )}
       </Show>
@@ -193,8 +197,7 @@ function RoundPicker() {
   const location = useLocation();
   const navigate = useNavigate();
   // Aspects differ between rounds, so switching keeps only the page kind.
-  const page = () => ["/code", "/decisions"].find((p) => location.pathname.startsWith(p)) ?? "/";
-  const go = (id: string) => navigate(review.link(page(), id));
+  const go = (id: string) => navigate(review.link(roundPage(location.pathname), id));
   return (
     <Show when={(review()?.rounds.length ?? 0) > 1 && review()}>
       {(r) => (
@@ -204,6 +207,12 @@ function RoundPicker() {
       )}
     </Show>
   );
+}
+
+const overviewPages = ["/home", "/impact"];
+
+function roundPage(pathname: string) {
+  return [...overviewPages, "/code", "/decisions"].includes(pathname) ? pathname : "/";
 }
 
 export function roundLabel(round: RoundInfo): string {
