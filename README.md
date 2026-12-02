@@ -70,7 +70,7 @@ Add `~/.local/bin` to PATH if needed. `mex pr` works from any directory. It save
 
 To use `@martian-explainer <PR URL>` in OpenCode, add `.local/share/mex/current/opencode/skills` to `sources.skills.global` in `~/agentplan.jsonc` (adjust for `XDG_DATA_HOME`). The installer regenerates the configured Agentplan skills when `agentplan` is available. If another source provides `martian-explainer`, disable that source for this skill.
 
-For development, use a worktree and the sample review (`pnpm run dev`). After verifying and committing an update, rerun `npm run install:local` from that worktree. The installed build is independent of the checkout. To try a worktree build for one review, set `MEX_BIN` to that worktree's `bin/mex`.
+For development, use a worktree and run `npm run dev:local` to open the sample review through Vite. After verifying and committing an update, rerun `npm run install:local` from that worktree. The installed build is independent of the checkout. To try a worktree build for one review, set `MEX_BIN` to that worktree's `bin/mex`.
 
 ### Install
 
