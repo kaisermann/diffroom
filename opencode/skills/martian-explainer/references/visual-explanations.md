@@ -1,22 +1,22 @@
 # Visualize the system and the change
 
-Use the discipline of data visualization for system behavior. Let the reviewer **trace what happens, see what the patch changes, and predict what a different input or edit would affect**. Lead with the smallest visual that helps them do that. Keep the code and evidence close enough to check the model.
+Use visuals to help the reviewer follow what happens and see what the patch changes. Show how a different input or edit would affect the result when that helps the review. Put the evidence beside the visual.
 
-Make position, arrows, and emphasis carry meaning. Align the same stages before and after. Label edges with what crosses them: a value, event, dependency, or write. Mark the changed decision or path and leave nearby unchanged behavior as context. Label an unverified effect where it appears; do not draw a proposed path as if it already runs.
+Line up the same steps before and after. Label arrows with what passes between steps, such as a value or an event. Highlight the changed step and keep enough of the rest to show where it fits. Mark proposals and unchecked effects where they appear.
 
-Before publishing, look at the first screen at phone width using only the title, labels, and example. Can you point to **where the behavior changes** and **what that changes downstream**? If the answer is buried in a caption, move it into the visual. If the graphic only renames files or layers, cut it. Use one plain line for a fact that needs no comparison or trace.
+Before publishing, open the page at phone width. Check that the title, labels, and example show where behavior changes and what happens as a result. Put the answer in the visual if it only appears in the caption. Use one sentence for a fact that needs no diagram.
 
-| What the reviewer needs to do | Use |
+| Show the reviewer | Use |
 |---|---|
-| Get oriented: see which concepts changed and how the neighboring parts connect. | A short concept map (`nodes`). Trace the same request, record, or example through the changed parts, and link each claim to the patch. If the arrows add no information to the example, leave the map out. |
-| Understand a boundary, sequence, branch, or lifecycle that would be hard to reconstruct from prose. | A Mermaid diagram. Give it one question and keep its scope at the level needed to answer it. |
-| Find out what changes when one input, starting state, or assumption varies. | An interactive example. Give the reader an ordinary case by default, then offer contrasting cases that reveal a real branch, limit, or consequence. |
-| Understand several distinct questions about one change. | A Home notebook (`sections`). Name what this round enables, then use a worked visual to show it. Add another section only if it changes what the reader learns. |
-| Compare exact outcomes or the same scenario before and after the patch. | A small table or matched pair in Review. Keep inputs, labels, and capture point comparable. Use a chart only when a measured pattern or magnitude is the point; name the units and conditions. |
+| How the changed parts work together | A concept map (`nodes`). Follow one real request or record. Skip a map that only names files or layers. |
+| What happens in order, or where a path splits | A Mermaid diagram that answers one question. |
+| How the result varies with an input | An interactive example. Start with a common case and offer choices that change the result. |
+| More than one question about a change | A Home notebook (`sections`). Add a section only if it shows something new. |
+| What the same case does before and after | A small table or side-by-side comparison in Review. Use the same input and compare at the same step. Use a chart for measurements and name the units and conditions. |
 
-## Frame Home for a first-time reader
+## Open Home with what changed
 
-Write the title and opening so a reader can tell what changed in this round and what they can do with it before learning the example. For a follow-up that adds one operation, name that operation. Read just the title and opening on the rendered page: can you still answer what the patch enables? If swapping the sample input would make the title inaccurate, use that detail in the example heading instead, unless it is itself what changed.
+Name what this round enables in the title and opening, then show it with an example. If a follow-up adds one operation, name that operation. Read just the opening on the page. A new reader should know what changed without opening the example. Keep sample names out of the title unless the change is specific to them.
 
 ## Worked comparison: the order changed while you were looking
 
@@ -27,28 +27,28 @@ The row still shows **Pending**, but the order is already **Paid** when the user
 | Before | 0 rows changed | `void` | Refresh |
 | After | 0 rows changed | **`false`** | **“This order can no longer be cancelled.”** → refresh |
 
-This shows where the patch acts: it exposes the outcome of the existing write condition to the UI. A refund would need a different path; changing the message would still leave the paid order untouched. Link the sample's `src/api/orders.ts` for the write condition and return value, and `src/ui/OrderRow.tsx` for what the user sees.
+The patch tells the order row that the write changed nothing. A refund needs a separate operation. Link `src/api/orders.ts` for the write and return value, and `src/ui/OrderRow.tsx` for the warning.
 
 ## Worked rewrite: a layout binding
 
-**Home title:** “Declare a Firestore layout once.” The opening says that one declaration supplies typed paths and matches, and can be bound to either SDK for native references and queries.
+Home title: "Declare a Firestore layout once." The opening shows how one layout builds and matches paths. Bind it to either SDK to get native references and queries.
 
-**Example section:** “Same stop ID, two Firestore addresses.” Hold `routeId = r` and `stopId = s` fixed. Change the parent:
+Example section: "Same stop ID, two Firestore addresses." Use the same `routeId` and `stopId` under two parents:
 
 ```text
 team t  ── routes/r ───────── stops/s  → teams/t/routes/r/stops/s
 user u  ── shared_routes/r ── stops/s  → users/u/shared_routes/r/stops/s
 ```
 
-If the next question is what comes back from the SDK, use a short call/result pair, such as `bound.matchDocument(foreignRef, "stop") → null`. Keep one real value visible in each branch, and link the existing test or source that supports the outcome. Add the layer names only where they help explain a difference.
+If the next question is what the SDK returns, show the call and result. For example, `bound.matchDocument(foreignRef, "stop")` returns `null`. Link the source or test for each result.
 
-If a later round only adds `.new()` to bound document selectors, title that round “Generate a document reference with an automatic ID.” A stop under an existing route can still illustrate the call.
+If a later round only adds `.new()` to bound document selectors, title it "Generate a document reference with an automatic ID." A stop under a route can illustrate the call.
 
 ## Impact: show the result of the search
 
-Organize by **changed contract → consumer outcome → strength of evidence**. Show where the changed behavior reaches, where it stops, and the next check or edit the evidence actually points to. Group consumers with the same outcome. Give required changes and open checks their own visible labels. Keep paths, revisions, and the check performed with the finding; use expandable details where supported. A source sighting does not prove a downstream build passed.
+Show what changed, who uses it, and what you checked. Group callers with the same result. Mark who needs to change and what still needs checking. Keep the file, commit, and check with each finding.
 
-For example, five inspected imports for an additive SDK export can read as one comparison:
+Example: the SDK adds an export.
 
 | What the reviewer needs to know | What was found |
 |---|---|
@@ -56,21 +56,19 @@ For example, five inspected imports for an additive SDK export can read as one c
 | Existing Client imports and query types | Two consumers use existing APIs. No new layout caller was found in the searched source. |
 | Still unknown | Downstream builds were not run; external consumers were not searched. |
 
-Use that comparison to choose what goes first. In the notebook, let the reviewer choose a contract and see its edges into actual consumers. Label an edge with the used import, operation, or value; an arrow to a repository name alone doesn't explain the relationship. Keep the patch and checked consumer source clickable from the trace. Follow with a comparison only when it demonstrates something new, such as what happens if one consumer adopts the new contract. Label that scenario as a what-if, and keep the untested boundaries visible.
+Let the reviewer choose a changed API or other dependency and see which systems use it. Label each connection with the import, call, or value. Link both the patch and the source you checked. Add a comparison if it helps the reviewer decide what to change or check next. Label proposed behavior as a what-if.
 
 ## Diagrams
 
-Choose the notation for the question:
-
-| Reader’s question | Use |
+| Reader's question | Use |
 |---|---|
-| Which part owns a decision or a write? Where does information cross a boundary? | A small `flowchart`. Label arrows with verbs such as *calls*, *publishes*, or *writes*. If a feedback loop matters, show what comes back and any delay that changes the behavior. |
-| Who sends what, in which order? Does a reply, retry, or acknowledgement change what happens next? | A `sequenceDiagram` for one scenario. Name the message or result on each arrow. |
+| Who decides or writes? What gets passed along? | A `flowchart`. Show any reply or delay that changes the result. |
+| Who sends what, and in what order? | A `sequenceDiagram`. Name the message or result on each arrow. |
 | What event moves this object into a new state? | A `stateDiagram-v2`. Name the event or condition on each transition. |
 | Which records or types depend on each other? | An `erDiagram` or `classDiagram` focused on the changed relationship. |
 | What happens in each phase or round? | A `timeline` if sequence across phases is what matters. |
 
-Use short labels and check the rendered diagram on a phone. Give a text equivalent that preserves the answer. Mark where changed behavior ends and unchanged context begins. Trace each arrow to evidence; distinguish call order from causation and observed behavior from an inference. Put the patch link or `@diff` next to the claim. Give one sentence for the takeaway and let the image carry the detail.
+Use short labels and give the diagram a text description that explains the result. Link the patch or use `@diff` beside the claim. When one call follows another, show whether the first causes the second or simply comes before it.
 
 Use a `mermaid` fence with `accDescr` in Review summaries or details, Decisions prose, and conversation messages. Home diagrams use raw Mermaid source and a `description` field.
 
@@ -91,10 +89,9 @@ sequenceDiagram
 
 ## Interactive examples
 
-- Ask a question the reader can answer by changing one condition. Keep the options in the reader's terms, such as **Confirm**, **Decline**, or **Order already paid**. Skip interaction if every option leads to the same explanation.
-- Show the default outcome before any interaction. When the reader changes a choice, update the outcome, the steps that explain it, and the evidence links in place. Include a normal case and an edge case when the patch supports both.
-- Show the actual result where the patch supports it: `matchDocument(foreignRef, "stop") → null`, which write was skipped, or where a sequence stopped. A short call or pseudocode step is often clearer than a paraphrase. Skip motion that just celebrates a choice.
-- State any assumption that changes the outcome. An example in Home illustrates what the patch implies. If a separate test or trace verified a behavior, cite it and describe what it verified. Do not present an authored result as something the notebook executed.
+- Let the reader change one condition. Use labels like "Confirm" or "Order already paid."
+- Show the result, the steps that led to it, and the evidence for the selected choice. A short call or the value it returns can say more than a paragraph.
+- State assumptions that affect the result. The notebook illustrates the patch; it doesn't run it. If you ran a test or checked a trace separately, link it and say what it showed.
 
 ## Sources
 
