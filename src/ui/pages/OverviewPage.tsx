@@ -26,7 +26,7 @@ function changesLink(round: RoundInfo, file?: string) {
 const fileName = (file: string) => file.split("/").at(-1);
 const fileCount = (n: number) => `${n} ${n === 1 ? "file" : "files"}`;
 
-/** The round's map or notebook, with a file inventory when neither is available. */
+/** The round's map or notebook and its patch evidence. */
 export function HomePage() {
   const round = useOverviewRound();
   return (
@@ -43,7 +43,7 @@ export function HomePage() {
         };
         const outside = createMemo(() => {
           const value = content();
-          if (!value) return data().diff;
+          if (!value) return [];
           const covered = new Set([...mapFiles(value), ...(value.other ?? []).map((other) => other.file)]);
           return data().diff.filter((file) => !covered.has(file.path));
         });
@@ -67,16 +67,18 @@ export function HomePage() {
                 </Show>
               )}
             </Show>
-            <Show when={map().status === "stale"}>
-              <p class="muted">The saved map describes an earlier patch.</p>
-            </Show>
-            <Show when={map().status === "invalid"}>
-              <p class="muted">The saved map could not be read.</p>
-            </Show>
-            <Show when={!content() || outside().length > 0}>
+            <Show when={!content()}>
               <section class="overview-panel">
-                <h2>{content() ? "Files outside the map" : "Where edits landed"}</h2>
-                <Footprint files={outside()} round={data().round} />
+                <h2>{homeStatus[map().status]}</h2>
+                <p>Ask your review agent to map what changed or show an example for this round.</p>
+              </section>
+            </Show>
+            <Show when={outside().length > 0}>
+              <section class="overview-panel">
+                <details>
+                  <summary>Files outside the map <span class="muted">· {fileCount(outside().length)}</span></summary>
+                  <Footprint files={outside()} round={data().round} />
+                </details>
               </section>
             </Show>
           </div>
@@ -85,6 +87,13 @@ export function HomePage() {
     </Show>
   );
 }
+
+const homeStatus = {
+  ready: "Review notebook",
+  "not-written": "No notebook for this round yet",
+  stale: "The saved notebook describes an earlier patch",
+  invalid: "The saved notebook could not be read",
+};
 
 function conceptFiles(nodes: MapNode[]): string[] {
   return nodes.flatMap((node) => node.file ? [node.file] : []);
