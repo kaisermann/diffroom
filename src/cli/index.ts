@@ -3,15 +3,15 @@
 
 import { parseArgs } from "node:util";
 import { spawn } from "node:child_process";
-import { randomUUID } from "node:crypto";
 import { existsSync } from "node:fs";
-import { copyFile, mkdir, readFile, rename, writeFile } from "node:fs/promises";
+import { copyFile, mkdir, readFile, writeFile } from "node:fs/promises";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { REVIEWS_DIR, aspectSpecs, currentTarget, listRounds, roundInfo, startReview, type StartResult } from "../core/review.ts";
 import { checkAspect } from "../core/aspect.ts";
 import { parseDiff } from "../core/diff.ts";
-import { checkOverview, patchHash } from "../core/overview.ts";
+import { checkOverview, publishMap, type Overview } from "../core/overview.ts";
+import { issueSource, patchHash, publicationPatch, publishArtifact } from "../core/publication.ts";
 import { formatThreads, readThreadsFile } from "../core/threads.ts";
 import { MAIN, WORKTREE } from "../core/git.ts";
 import { startServer, defaultUiDir, AGENTS, SERVER_INFO_FILE, type ServerInfo } from "../server/index.ts";
@@ -30,10 +30,12 @@ const USAGE = `Usage:
                                             then open the review as \`mex serve\` does, in the same command
   git diff ... | mex start "<subject>"      start a round from a diff on stdin (always reviews the whole change)
   mex start --reuse [--clear]               keep the latest round's diff, refresh aspects.md; --clear also removes aspects/
-  mex aspect <NN> < text                    save aspect NN of the latest round (its markdown on stdin); refused, with
-                                            the reasons, when the text does not follow the aspect file format
-  mex overview <map|impact> --review <dir> --round NN < report.json
+  mex source --review <dir> --round NN      print the source ID to keep before reading this round's diff.patch
+  mex aspect <NN> --review <dir> --round NN --source <id> < text
+                                            save an aspect for the source read (its markdown on stdin)
+  mex overview <map|impact> --review <dir> --round NN --source <id> < report.json
                                             save an agent report for this round's diff.patch
+                                            --replace: intentionally replace completed Home sections
   mex serve [--review <dir>] [--host H] [--port N] [--no-open] [--foreground] [--idle-timeout <minutes>] [--agent <claude|codex>]
                                             --agent: comments are answered by a headless session of that agent and
                                             shown as they are written (model: $MEX_ANSWER_MODEL, default the agent's
@@ -70,6 +72,8 @@ async function main(argv: string[]) {
       return;
     case "start":
       return start(rest);
+    case "source":
+      return source(rest);
     case "aspect":
       return aspect(rest);
     case "overview":
@@ -175,6 +179,7 @@ async function start(args: string[]) {
 function describeStart(result: StartResult) {
   const { dir, round } = result;
   console.log(`Review directory: ${dir}`);
+  console.log(`Publication source: ${issueSource(dir)}`);
   if (result.unchanged) {
     console.log(`Unchanged: nothing changed since round ${round.id}. Do not write aspects; opened again (\`--serve\` here, or \`mex serve\`), it comes back with its discussion.`);
     return;
@@ -201,7 +206,7 @@ function describeStart(result: StartResult) {
     return;
   }
   console.log(`Prompt file: ${result.aspectsFile}`);
-  console.log("Aspects to write, each saved with `mex aspect NN`:");
+  console.log("Aspects to write, each saved with `mex aspect NN --review <target> --round NN --source <id>`:");
   for (const a of result.aspects) console.log(`  ${a.file}  # ${a.question}`);
 }
 
@@ -223,35 +228,43 @@ async function customize() {
   for (const file of copied) console.log(`Prompt file: ${file}`);
 }
 
-/**
- * Saves an aspect of the latest round from stdin into `aspects/`, after
- * `checkAspect`. Nothing is written when the text breaks the format, so the
- * page never shows a malformed aspect the agent could have fixed.
- */
+const roundOptions = { review: { type: "string" }, round: { type: "string" } } as const;
+const publicationOptions = { ...roundOptions, source: { type: "string" } } as const;
+
+/** Resolves the explicitly named round, independently of the current review. */
+function publicationDir(command: string, values: { review?: string; round?: string }): string {
+  if (!values.review || !values.round) fail(`mex ${command}: --review and --round are required`);
+  const dir = reviewDir(values.review);
+  const round = values.round.padStart(2, "0");
+  if (!listRounds(dir).includes(round)) fail(`mex ${command}: no round ${round} in ${dir}`);
+  return path.join(dir, round);
+}
+
+function source(args: string[]) {
+  const { values } = parseArgs({ args, options: roundOptions });
+  console.log(issueSource(publicationDir("source", values)));
+}
+
+/** Saves validated aspect markdown to the round the producer read. */
 async function aspect(args: string[]) {
-  const { values, positionals } = parseArgs({ args, options: { review: { type: "string" } }, allowPositionals: true });
+  const { values, positionals } = parseArgs({ args, options: publicationOptions, allowPositionals: true });
   const [name] = positionals;
   if (!name || positionals.length > 1) fail("mex aspect: the aspect number is required, its text goes to stdin");
-  const dir = reviewDir(values.review);
-  const round = listRounds(dir).at(-1);
-  if (!round) fail(`mex aspect: no round in ${dir} (run \`mex start\` first)`);
-  const roundDir = path.join(dir, round);
+  if (!values.source) fail("mex aspect: --source is required (keep the publication source from before reading the patch)");
+  const roundDir = publicationDir("aspect", values);
+  const source = await readStdin();
+  publicationPatch(roundDir, values.source);
   const specs = aspectSpecs(await readFile(path.join(roundDir, "aspects.md"), "utf8").catch(() => ""));
   const wanted = name.replace(/\.md$/, "");
   const spec = /^\d+$/.test(wanted) ? specs[Number(wanted) - 1] : specs.find((s) => s.file === `${wanted}.md`);
-  if (!spec) fail(`mex aspect: round ${round} has no aspect ${name}; its aspects are:\n${specs.map((s) => `  ${s.file}`).join("\n")}`);
-  const source = await readStdin();
+  if (!spec) fail(`mex aspect: round ${path.basename(roundDir)} has no aspect ${name}; its aspects are:\n${specs.map((s) => `  ${s.file}`).join("\n")}`);
   if (!source.trim()) fail("mex aspect: empty text on stdin");
   const problems = checkAspect(source);
   if (problems.length > 0) {
     fail(`mex aspect: ${spec.file} was not saved. Fix this and run the command again:\n${problems.map((p) => `- ${p}`).join("\n")}`);
   }
   const target = path.join(roundDir, "aspects", spec.file);
-  await mkdir(path.dirname(target), { recursive: true });
-  // Written whole, so the page never picks up half an aspect.
-  const tmp = path.join(path.dirname(target), `.${spec.file}.tmp`);
-  await writeFile(tmp, source.endsWith("\n") ? source : source + "\n");
-  await rename(tmp, target);
+  publishArtifact(roundDir, values.source, target, source.endsWith("\n") ? source : source + "\n");
   console.log(`mex: saved ${target}`);
 }
 
@@ -267,29 +280,34 @@ async function threads(args: string[]) {
 async function overview(args: string[]) {
   const { values, positionals } = parseArgs({
     args,
-    options: { review: { type: "string" }, round: { type: "string" } },
+    options: { ...publicationOptions, replace: { type: "boolean" } },
     allowPositionals: true,
   });
   const [kind] = positionals;
-  if (positionals.length !== 1 || (kind !== "map" && kind !== "impact") || !values.review || !values.round) {
-    fail("Usage: mex overview <map|impact> --review <dir> --round NN < report.json");
+  if (positionals.length !== 1 || (kind !== "map" && kind !== "impact") || !values.source) {
+    fail("Usage: mex overview <map|impact> --review <dir> --round NN --source <id> < report.json");
   }
-  const dir = reviewDir(values.review);
-  const round = values.round.padStart(2, "0");
-  if (!listRounds(dir).includes(round)) fail(`mex overview: no round ${round} in ${dir}`);
-  const roundDir = path.join(dir, round);
+  if (values.replace && kind !== "map") fail("mex overview: --replace is only for Home maps");
+  const roundDir = publicationDir("overview", values);
   const source = await readStdin();
-  const patch = await readFile(path.join(roundDir, "diff.patch"));
+  const patch = publicationPatch(roundDir, values.source);
+  const hash = patchHash(patch);
   const files = new Set(parseDiff(patch.toString("utf8")).map((file) => file.path));
-  const result = checkOverview(kind, source, patchHash(patch), files);
+  const target = path.join(roundDir, `${kind}.json`);
+  if (kind === "map") {
+    const map = requireReport(checkOverview("map", source, hash, files));
+    publishMap(roundDir, values.source, source, map, hash, files, values.replace ?? false);
+  } else {
+    requireReport(checkOverview("impact", source, hash, files));
+    publishArtifact(roundDir, values.source, target, source);
+  }
+  console.log(`mex: saved ${target}`);
+}
+
+function requireReport<T>(result: Overview<T>): T {
   if (result.status === "stale") fail("mex overview: patch hash does not match the round's diff.patch");
   if (result.status !== "ready") fail("mex overview: invalid report shape or evidence file outside this round's diff.patch");
-
-  const target = path.join(roundDir, `${kind}.json`);
-  const temporary = path.join(roundDir, `.${kind}-${randomUUID()}.tmp`);
-  await writeFile(temporary, source);
-  await rename(temporary, target);
-  console.log(`mex: saved ${target}`);
+  return result.content;
 }
 
 /** The target directory: `--review`, else the one `mex start` last worked on. */

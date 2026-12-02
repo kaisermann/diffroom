@@ -2,7 +2,7 @@ import { spawnSync } from "node:child_process";
 import { createHash } from "node:crypto";
 import { appendFile, readFile } from "node:fs/promises";
 import path from "node:path";
-import { expect, test } from "./fixtures.ts";
+import { expect, publicationArgs, test } from "./fixtures.ts";
 
 test("Home links to the round delta and an earlier round falls back to the file footprint", async ({ page, mex }) => {
   await page.setViewportSize({ width: 375, height: 812 });
@@ -24,11 +24,12 @@ test("Home links to the round delta and an earlier round falls back to the file 
 
 test("notebook sections arrive during review without stealing focus or losing a comment draft", async ({ page, mex }) => {
   const file = "src/ui/OrderRow.tsx";
+  const args = publicationArgs(mex.dir);
   const patch = createHash("sha256").update(await readFile(path.join(mex.dir, "02", "diff.patch"))).digest("hex");
   const publish = (sections: unknown[]) => {
     const saved = spawnSync(
       process.execPath,
-      [path.resolve("dist/cli.js"), "overview", "map", "--review", mex.dir, "--round", "02"],
+      [path.resolve("dist/cli.js"), "overview", "map", ...args],
       { input: JSON.stringify({ patch, content: { title: "Cancellation notebook", sections } }), encoding: "utf8" },
     );
     expect(saved.status, saved.stderr).toBe(0);
@@ -85,6 +86,7 @@ test("notebook sections arrive during review without stealing focus or losing a 
 test("an explicit Impact report loads live and a mismatched report cannot overwrite it", async ({ page, mex }) => {
   await page.goto(`${mex.url}impact`);
   await expect(page.getByRole("heading", { name: "Workspace search not run" })).toBeVisible();
+  const args = publicationArgs(mex.dir);
   const patch = createHash("sha256").update(await readFile(path.join(mex.dir, "02", "diff.patch"))).digest("hex");
   const content = {
     searched: ["orders-service at the sample revision"],
@@ -93,7 +95,7 @@ test("an explicit Impact report loads live and a mismatched report cannot overwr
   };
   const write = (hash: string) => spawnSync(
     process.execPath,
-    [path.resolve("dist/cli.js"), "overview", "impact", "--review", mex.dir, "--round", "02"],
+    [path.resolve("dist/cli.js"), "overview", "impact", ...args],
     { input: JSON.stringify({ patch: hash, content }), encoding: "utf8" },
   );
   const accepted = write(patch);
@@ -108,11 +110,12 @@ test("an explicit Impact report loads live and a mismatched report cannot overwr
 
 test("a Mermaid sequence replaces the concept map, with evidence links even if rendering fails", async ({ page, mex }) => {
   const round = path.join(mex.dir, "02");
+  const args = publicationArgs(mex.dir);
   const patch = createHash("sha256").update(await readFile(path.join(round, "diff.patch"))).digest("hex");
   const description = "The API reports whether it cancelled the order.";
   const write = (source: string) => spawnSync(
     process.execPath,
-    [path.resolve("dist/cli.js"), "overview", "map", "--review", mex.dir, "--round", "02"],
+    [path.resolve("dist/cli.js"), "overview", "map", ...args],
     {
       input: JSON.stringify({
         patch,
@@ -147,6 +150,7 @@ test("the Home notebook mixes a concept map, multiple diagrams, and a keyboard-o
   const policy = "src/api/cancel-policy.ts";
   const patchFile = path.join(mex.dir, "02", "diff.patch");
   await appendFile(patchFile, `\ndiff --git a/${policy} b/${policy}\nnew file mode 100644\n--- /dev/null\n+++ b/${policy}\n@@ -0,0 +1 @@\n+export const cancellableStatus = "pending";\n`);
+  const args = publicationArgs(mex.dir);
   const patch = createHash("sha256").update(await readFile(patchFile)).digest("hex");
   const nodes = [
     { name: "Order row", changed: true, file: row },
@@ -180,7 +184,7 @@ test("the Home notebook mixes a concept map, multiple diagrams, and a keyboard-o
   ];
   const write = () => spawnSync(
     process.execPath,
-    [path.resolve("dist/cli.js"), "overview", "map", "--review", mex.dir, "--round", "02"],
+    [path.resolve("dist/cli.js"), "overview", "map", ...args],
     { input: JSON.stringify({ patch, content: { title: "Cancellation notebook", sections } }), encoding: "utf8" },
   );
   nodes[1].file = "outside-the-patch.ts";

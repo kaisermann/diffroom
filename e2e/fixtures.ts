@@ -1,5 +1,5 @@
 import { test as base, expect } from "@playwright/test";
-import { spawn } from "node:child_process";
+import { spawn, spawnSync } from "node:child_process";
 import { cp, mkdtemp, readdir, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import path from "node:path";
@@ -9,6 +9,14 @@ import type { Thread } from "../src/core/types.ts";
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const FIXTURE = path.join(ROOT, "fixtures/sample");
 const CLI = path.join(ROOT, "dist/cli.js");
+
+/** Captures the publication arguments before reading a fixture round. */
+export function publicationArgs(dir: string, round = "02"): string[] {
+  const args = ["--review", dir, "--round", round];
+  const source = spawnSync(process.execPath, [CLI, "source", ...args], { encoding: "utf8" });
+  expect(source.status, source.stderr).toBe(0);
+  return [...args, "--source", source.stdout.trim()];
+}
 
 export interface Mex {
   /** The served copy of the fixture (the target directory). */

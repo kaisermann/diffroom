@@ -341,8 +341,9 @@ class TargetState {
     watch(dir, { recursive: true }, (_event, file) => {
       const name = file ? path.basename(file.toString()) : "";
       if (name === SERVER_INFO_FILE || name === THREADS_FILE || name.startsWith(`${THREADS_FILE}.`) || name === VIEWED_FILE) return;
+      if (name.startsWith(".publication-source") || /^\.(?:map|impact)[.-].*\.tmp$|^\.map-.*\.lock$/.test(name)) return;
       // Reports refresh without discarding the highlighted patch or expanded source.
-      if (!/^(?:map|impact)\.json$|^\.(?:map|impact)-.*\.tmp$/.test(name)) this.cached.clear();
+      if (name !== "map.json" && name !== "impact.json") this.cached.clear();
       if (this.debounce) clearTimeout(this.debounce);
       this.debounce = setTimeout(() => this.listeners.forEach((l) => l()), 150);
     });
