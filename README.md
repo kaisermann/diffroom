@@ -56,6 +56,22 @@ See [the full manifesto](https://www.slopmanifesto.com/).
 
 ## Usage
 
+### Local installation
+
+Use the fork's local installer for OpenCode or terminal reviews. Install Node.js 22 or newer and sign in to the GitHub CLI (`gh auth login`). From a clean checkout of this fork:
+
+```sh
+npm run install:local
+mex --version
+mex pr https://github.com/OWNER/REPO/pull/123/changes
+```
+
+Add `~/.local/bin` to PATH if needed. `mex pr` works from any directory. It saves review history under `${XDG_DATA_HOME:-$HOME/.local/share}/mex/github` and starts in **Changes**. Add `--explain` to prepare a round for written explanations.
+
+To use `@martian-explainer <PR URL>` in OpenCode, add `.local/share/mex/current/opencode/skills` to `sources.skills.global` in `~/agentplan.jsonc` (adjust for `XDG_DATA_HOME`). The installer regenerates the configured Agentplan skills when `agentplan` is available. If another source provides `martian-explainer`, disable that source for this skill.
+
+For development, use a worktree and the sample review (`pnpm run dev`). After verifying and committing an update, rerun `npm run install:local` from that worktree. The installed build is independent of the checkout. To try a worktree build for one review, set `MEX_BIN` to that worktree's `bin/mex`.
+
 ### Install
 
 Claude:

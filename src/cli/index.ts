@@ -13,8 +13,11 @@ import { formatThreads, readThreadsFile } from "../core/threads.ts";
 import { MAIN, WORKTREE } from "../core/git.ts";
 import { startServer, defaultUiDir, AGENTS, SERVER_INFO_FILE, type ServerInfo } from "../server/index.ts";
 import { findAgentPid } from "../server/agentWatch.ts";
+import { fetchPullRequest } from "./pullRequest.ts";
 
 const USAGE = `Usage:
+  mex pr <url> [--explain] [--no-open]       open a GitHub pull request in Changes; no checkout needed
+  mex --version                            print the installed build revision
   mex start "<subject>" --target <name> --base <rev|${MAIN}> --head <rev|${WORKTREE}> [--full] [--fresh] [--diff-only] [--branch <name>]
                                             start a round of the review of <name>: the whole change, or the changes
                                             since the previous round when there is one (--full: the whole change anyway);
@@ -55,6 +58,11 @@ const builtinPrompt = (name: string) => path.join(PACKAGE_ROOT, "skills", "mex",
 async function main(argv: string[]) {
   const [command, ...rest] = argv;
   switch (command) {
+    case "pr":
+      return pullRequest(rest);
+    case "--version":
+      console.log(`mex ${(await readFile(path.join(PACKAGE_ROOT, "REVISION"), "utf8").catch(() => "dev")).trim()}`);
+      return;
     case "start":
       return start(rest);
     case "aspect":
@@ -76,6 +84,28 @@ async function main(argv: string[]) {
       process.stderr.write(USAGE);
       process.exit(command === undefined || command === "help" ? 0 : 1);
   }
+}
+
+async function pullRequest(args: string[]) {
+  const { values, positionals } = parseArgs({
+    args,
+    allowNegative: true,
+    allowPositionals: true,
+    options: { explain: { type: "boolean" }, open: { type: "boolean", default: true } },
+  });
+  if (positionals.length !== 1) fail("Usage: mex pr <url> [--explain] [--no-open]");
+  const pr = await fetchPullRequest(positionals[0]).catch((err) => fail(`mex pr: ${err.message}`));
+  const result = await startReview({
+    ...pr,
+    aspectsFile: defaultPrompt(pr.projectDir, "aspects.md"),
+    followupFile: defaultPrompt(pr.projectDir, "aspects-followup.md"),
+    diffOnly: !values.explain,
+  }).catch((err) => fail(`mex pr: ${err.message}`));
+  describeStart(result);
+  const targetDir = path.dirname(result.dir);
+  console.log(`Review target: ${targetDir}`);
+  process.stdout.write("Review UI: ");
+  await serve(["--review", targetDir, ...(values.open ? [] : ["--no-open"])], true);
 }
 
 async function start(args: string[]) {
@@ -235,7 +265,7 @@ function reviewDir(review: string | undefined): string {
   return dir;
 }
 
-async function serve(args: string[]) {
+async function serve(args: string[], openChanges = false) {
   const { values } = parseArgs({
     args,
     allowNegative: true, // --no-open
@@ -254,6 +284,7 @@ async function serve(args: string[]) {
   if (!existsSync(dir)) fail(`mex serve: ${dir} does not exist (run \`mex start\` first)`);
   if (values.agent && !AGENTS[values.agent]) fail(`mex serve: --agent is one of ${Object.keys(AGENTS).join(", ")}`);
   const open = values.open;
+  const page = (url: string) => openChanges ? `${url}code` : startPage(dir, url);
 
   if (values.foreground) {
     const info = await startServer({
@@ -265,8 +296,8 @@ async function serve(args: string[]) {
       agent: values.agent,
       agentPid: Number(values["agent-pid"]) || undefined,
     });
-    console.log(`mex: serving ${dir} at ${startPage(dir, info.url)}`);
-    if (open) openBrowser(startPage(dir, info.url));
+    console.log(`mex: serving ${dir} at ${page(info.url)}`);
+    if (open) openBrowser(page(info.url));
     return;
   }
 
@@ -280,8 +311,8 @@ async function serve(args: string[]) {
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ pid: agentPid }),
     }).catch(() => {});
-    console.log(startPage(dir, existing.url));
-    if (open) openBrowser(startPage(dir, existing.url));
+    console.log(page(existing.url));
+    if (open) openBrowser(page(existing.url));
     return;
   }
   const childArgs = [
@@ -293,15 +324,15 @@ async function serve(args: string[]) {
     ...(values.agent ? ["--agent", values.agent] : []),
     ...(agentPid ? ["--agent-pid", String(agentPid)] : []),
   ];
-  const child = spawn(process.execPath, [...process.execArgv, process.argv[1], ...childArgs], {
+  const child = spawn(process.execPath, [...process.execArgv, fileURLToPath(import.meta.url), ...childArgs], {
     detached: true,
     stdio: "ignore",
   });
   child.unref();
   const info = await waitFor(() => readServerInfo(dir), 10_000);
   if (!info) fail("mex serve: server did not start");
-  console.log(startPage(dir, info.url));
-  if (open) openBrowser(startPage(dir, info.url));
+  console.log(page(info.url));
+  if (open) openBrowser(page(info.url));
 }
 
 /** Where the review opens: a diff-only round has nothing on the main page, so it opens on its diff. */
