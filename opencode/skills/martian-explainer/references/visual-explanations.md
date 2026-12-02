@@ -1,8 +1,10 @@
-# Lead with what the reviewer can see
+# Visualize the system and the change
 
-The reviewer should see the main answer before reading the explanation. Lead with the smallest visual that carries it: a worked call with its return value, aligned before/after states, a branching path, or a compact comparison. Use short labels on the visual and put sources or caveats beside the claim they qualify. A paragraph inside each box still makes the reviewer read the answer.
+Use the discipline of data visualization for system behavior. Let the reviewer **trace what happens, see what the patch changes, and predict what a different input or edit would affect**. Lead with the smallest visual that helps them do that. Keep the code and evidence close enough to check the model.
 
-Before publishing, look at the first screen at phone width. Read only the title, labels, and example. Can you tell **what went in, what happened, and what differs** for the case shown? If the answer is buried in a caption, move it into the visual. If a graphic only renames the files or layers, cut it. One clear line is enough for a fact that has nothing to compare or trace.
+Make position, arrows, and emphasis carry meaning. Align the same stages before and after. Label edges with what crosses them: a value, event, dependency, or write. Mark the changed decision or path and leave nearby unchanged behavior as context. Label an unverified effect where it appears; do not draw a proposed path as if it already runs.
+
+Before publishing, look at the first screen at phone width using only the title, labels, and example. Can you point to **where the behavior changes** and **what that changes downstream**? If the answer is buried in a caption, move it into the visual. If the graphic only renames files or layers, cut it. Use one plain line for a fact that needs no comparison or trace.
 
 | What the reviewer needs to do | Use |
 |---|---|
@@ -11,6 +13,17 @@ Before publishing, look at the first screen at phone width. Read only the title,
 | Find out what changes when one input, starting state, or assumption varies. | An interactive example. Give the reader an ordinary case by default, then offer contrasting cases that reveal a real branch, limit, or consequence. |
 | Understand several distinct questions about one change. | A Home notebook (`sections`). Lead with the most useful concrete case; put the overview or internal ownership after it if those answer a separate question. Add another section only if it changes what the reader learns. |
 | Compare exact outcomes or the same scenario before and after the patch. | A small table or matched pair in Review. Keep inputs, labels, and capture point comparable. Use a chart only when a measured pattern or magnitude is the point; name the units and conditions. |
+
+## Worked comparison: the order changed while you were looking
+
+The row still shows **Pending**, but the order is already **Paid** when the user confirms cancellation. Hold that starting state fixed:
+
+| | Database write | What the row learns | What the user sees |
+|---|---|---|---|
+| Before | 0 rows changed | `void` | Refresh |
+| After | 0 rows changed | **`false`** | **“This order can no longer be cancelled.”** → refresh |
+
+This shows where the patch acts: it exposes the outcome of the existing write condition to the UI. A refund would need a different path; changing the message would still leave the paid order untouched. Link the sample's `src/api/orders.ts` for the write condition and return value, and `src/ui/OrderRow.tsx` for what the user sees.
 
 ## Worked rewrite: a layout binding
 
@@ -27,7 +40,7 @@ If the next question is what comes back from the SDK, use a short call/result pa
 
 ## Impact: show the result of the search
 
-Organize by **changed contract → consumer outcome → strength of evidence**. Group consumers with the same outcome. Give required changes and open checks their own visible labels. Keep paths, revisions, and the check performed with the finding; use expandable details where supported. A source sighting does not prove a downstream build passed.
+Organize by **changed contract → consumer outcome → strength of evidence**. Show where the changed behavior reaches, where it stops, and the next check or edit the evidence actually points to. Group consumers with the same outcome. Give required changes and open checks their own visible labels. Keep paths, revisions, and the check performed with the finding; use expandable details where supported. A source sighting does not prove a downstream build passed.
 
 For example, five inspected imports for an additive SDK export can read as one comparison:
 

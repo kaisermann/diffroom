@@ -24,7 +24,7 @@ Open the printed **Review UI** URL in OpenCode's browser and verify the page loa
 
 For a new round that prints a **Prompt file**, keep its **Publication source** as `$source` and its round number as `$round`. Then read that prompt, the round's `diff.patch`, and `previous.md` if present. Save each requested aspect in order with `mex aspect NN --review "$target" --round "$round" --source "$source"` via stdin. Correct validation errors, but if the source is stale, reread the round before writing a new result. Skip aspects for unchanged or diff-only rounds.
 
-Read [Lead with what the reviewer can see](references/visual-explanations.md) before authoring explanations. Put the key behavior in a worked visual or short pseudocode; put the explanation and evidence next to it. Apply the same rule to substantive conversation answers.
+Read [Visualize the system and the change](references/visual-explanations.md) before authoring explanations. Let the reviewer trace what happens, compare what the patch changes, and see where a different input or edit would change the outcome. Apply the same rule to substantive conversation answers.
 
 ## Map the change or trace impact when requested
 
