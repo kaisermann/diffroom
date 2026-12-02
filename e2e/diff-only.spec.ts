@@ -21,7 +21,10 @@ test("a diff-only round has a disabled Review tab and its main page leads to the
   await expect(page.locator(".aspects")).toContainText("This is a diff-only review");
   await page.getByRole("link", { name: "Read the code diff" }).click();
   await expect(page).toHaveURL(`${mex.url}code`);
-  await expect(page.locator(".file-sidebar")).toBeVisible();
+  await expect(page.locator(".file-sidebar .tree-file")).toHaveCount(5);
+  await expect(page.getByRole("button", { name: "Whole change" })).toHaveAttribute("aria-pressed", "true");
+  await page.getByRole("button", { name: "Since round 1" }).click();
+  await expect(page.locator(".file-sidebar .tree-file")).toHaveCount(2);
 
   // Round 01 has aspects: there the tab is back.
   await page.goto(`${mex.url}?round=01`);

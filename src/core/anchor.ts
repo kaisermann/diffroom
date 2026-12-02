@@ -25,22 +25,23 @@ export function lineLabel(a: LineAnchor): string {
 
 /** How the agent and the UI refer to an anchor: `src/a.ts:12-15`, `src/a.ts (whole file)`. */
 export function describeAnchor(anchor: Anchor): string {
-  if (anchor.kind === "file") return `${anchor.file} (whole file)`;
   if (anchor.kind === "text") return `text of aspect ${anchor.aspect}`;
   if (anchor.kind === "decision") return `decision "${anchor.question}"`;
+  const comparison = anchor.comparison === "full" ? " [whole change]" : "";
+  if (anchor.kind === "file") return `${anchor.file} (whole file)${comparison}`;
   const s = rangeStart(anchor);
-  if (!isRange(anchor)) return `${anchor.file}:${anchor.line}${anchor.side === "old" ? " (deleted line)" : ""}`;
-  if (s.side === anchor.side) return `${anchor.file}:${s.line}-${anchor.line}${anchor.side === "old" ? " (deleted lines)" : ""}`;
-  return `${anchor.file}, ${lineLabel(anchor).toLowerCase()}`;
+  if (!isRange(anchor)) return `${anchor.file}:${anchor.line}${anchor.side === "old" ? " (deleted line)" : ""}${comparison}`;
+  if (s.side === anchor.side) return `${anchor.file}:${s.line}-${anchor.line}${anchor.side === "old" ? " (deleted lines)" : ""}${comparison}`;
+  return `${anchor.file}, ${lineLabel(anchor).toLowerCase()}${comparison}`;
 }
 
 export function sameAnchor(a: Anchor, b: Anchor): boolean {
   if (a.kind === "line" && b.kind === "line") {
     const sa = rangeStart(a);
     const sb = rangeStart(b);
-    return a.file === b.file && a.side === b.side && a.line === b.line && sa.side === sb.side && sa.line === sb.line;
+    return a.file === b.file && a.comparison === b.comparison && a.side === b.side && a.line === b.line && sa.side === sb.side && sa.line === sb.line;
   }
-  if (a.kind === "file" && b.kind === "file") return a.file === b.file;
+  if (a.kind === "file" && b.kind === "file") return a.file === b.file && a.comparison === b.comparison;
   if (a.kind === "text" && b.kind === "text") return a.aspect === b.aspect && a.quote === b.quote;
   if (a.kind === "decision" && b.kind === "decision") return a.decision === b.decision && a.quote === b.quote;
   return false;
@@ -54,6 +55,11 @@ export function anchorQuote(a: Anchor): string | undefined {
 /** The file an anchor is in, if it is in one. */
 export function anchorFile(a: Anchor): string | undefined {
   return a.kind === "line" || a.kind === "file" ? a.file : undefined;
+}
+
+/** Whether the anchor refers to the complete comparison of an incremental round. */
+export function isFullComparison(a: Anchor): boolean {
+  return (a.kind === "line" || a.kind === "file") && a.comparison === "full";
 }
 
 /**
@@ -75,15 +81,20 @@ export function parseAnchor(value: unknown): Anchor {
     if (!Number.isInteger(v[k]) || (v[k] as number) < 1) throw new Error(`anchor.${k} must be a positive integer`);
     return v[k] as number;
   };
+  const comparison = (): { comparison?: "full" } => {
+    if (v.comparison === undefined) return {};
+    if (v.comparison === "full") return { comparison: "full" };
+    throw new Error('anchor.comparison must be "full"');
+  };
   switch (v.kind) {
     case "text":
       return { kind: "text", aspect: str("aspect"), quote: str("quote") };
     case "decision":
       return { kind: "decision", decision: str("decision"), question: str("question"), ...(v.quote === undefined ? {} : { quote: str("quote") }) };
     case "file":
-      return { kind: "file", file: str("file") };
+      return { kind: "file", file: str("file"), ...comparison() };
     case "line": {
-      const anchor: LineAnchor = { kind: "line", file: str("file"), side: side("side"), line: num("line") };
+      const anchor: LineAnchor = { kind: "line", file: str("file"), side: side("side"), line: num("line"), ...comparison() };
       if (v.startLine === undefined) return anchor;
       const ranged: LineAnchor = { ...anchor, startSide: v.startSide === undefined ? anchor.side : side("startSide"), startLine: num("startLine") };
       return isRange(ranged) ? ranged : anchor;

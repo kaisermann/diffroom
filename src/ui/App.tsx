@@ -1,5 +1,5 @@
 import { For, Show, createEffect, type JSX } from "solid-js";
-import { A, useLocation, useNavigate } from "@solidjs/router";
+import { A, useLocation, useNavigate, useSearchParams } from "@solidjs/router";
 import { ReviewProvider, useReview } from "./review.tsx";
 import { CommentsProvider, useComments } from "./comments.tsx";
 import { DecisionsProvider, useDecisions } from "./decisions.tsx";
@@ -31,6 +31,12 @@ function Layout(props: { children?: JSX.Element }) {
   const comments = useComments();
   const decisions = useDecisions();
   const progress = useProgress();
+  const location = useLocation();
+  const [params] = useSearchParams<{ diff?: string }>();
+  const fullFileCount = () => {
+    const r = review();
+    return r?.round.kind === "incremental" ? r.fullDiff?.length : r?.diff.length;
+  };
   // The tab tells how far the review is, so it can be left in the background while it is written.
   createEffect(() => {
     const p = progress();
@@ -52,7 +58,7 @@ function Layout(props: { children?: JSX.Element }) {
             >
               <A href={review.link("/")} end activeClass="active">
                 Review
-                {/* Shown on every page, so the Code page tells when the aspects are ready. */}
+                {/* Shown on every page, so Changes tells when the aspects are ready. */}
                 <Show when={progress()}>
                   {(p) => (
                     <span
@@ -70,8 +76,8 @@ function Layout(props: { children?: JSX.Element }) {
               </A>
             </Show>
             <A href={review.link("/code")} activeClass="active">
-              Code
-              <Show when={review()}>{(r) => <span class="count">{r().diff.length}</span>}</Show>
+              Changes
+              <Show when={fullFileCount()}>{(n) => <span class="count">{n()}</span>}</Show>
             </A>
             {/* Only for projects that log decisions (the mex-breadcrumbs plugin): no extra UI for the rest. */}
             <Show when={decisions()?.entries.length}>
@@ -135,11 +141,11 @@ function Layout(props: { children?: JSX.Element }) {
           </div>
         )}
       </Show>
-      <Show when={review()?.round.kind === "incremental" && review()}>
+      <Show when={(location.pathname !== "/code" || params.diff === "round") && review()?.round.kind === "incremental" && review()}>
         {(r) => (
           <div class="round-note">
             This round reviews only the changes made since round {r().round.since}.{" "}
-            <A href={review.link("/code?diff=full")}>See the whole change</A>
+            <A href={review.link("/code")}>See the whole change</A>
             <Show when={r().round.rebased}>
               {(rebased) => (
                 <>

@@ -48,7 +48,8 @@ function groupThreads(threads: Thread[], review: Review | undefined, decisions: 
       const index = decisions?.entries.findIndex((e) => e.id === a.decision) ?? -1;
       return { key: `decision:${a.decision}`, title: `Decision: ${decisions?.entries[index]?.question ?? a.question}`, code: false, base: 2e6, index };
     }
-    return { key: `file:${a.file}`, title: a.file, code: true, base: 1e6, index: review?.diff.findIndex((f) => f.path === a.file) ?? -1 };
+    const files = review?.fullDiff ?? review?.diff;
+    return { key: `file:${a.file}`, title: a.file, code: true, base: 1e6, index: files?.findIndex((f) => f.path === a.file) ?? -1 };
   };
   for (const t of threads) {
     const { base, index, ...info } = describe(t.anchor);
@@ -68,7 +69,8 @@ function groupThreads(threads: Thread[], review: Review | undefined, decisions: 
 function threadLabel(t: Thread): string {
   if (t.anchor.kind === "text") return t.anchor.quote;
   if (t.anchor.kind === "decision") return t.anchor.quote ?? "Whole decision";
-  return t.anchor.kind === "file" ? "Whole file" : lineLabel(t.anchor);
+  const label = t.anchor.kind === "file" ? "Whole file" : lineLabel(t.anchor);
+  return t.anchor.comparison === "full" ? `${label} · Whole change` : label;
 }
 
 /** The header's "Conversations" button and its popup listing the threads. Esc or a click outside closes it. */

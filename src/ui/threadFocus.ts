@@ -13,7 +13,7 @@
 import { createSignal } from "solid-js";
 import { useLocation, useNavigate } from "@solidjs/router";
 import type { Decisions, Review, Thread } from "../core/types.ts";
-import { anchorFile, describeAnchor } from "../core/anchor.ts";
+import { anchorFile, describeAnchor, isFullComparison } from "../core/anchor.ts";
 import { useReview } from "./review.tsx";
 import { filesTop, readingLine, scrollPageBy } from "./codeNav.ts";
 import { expandThread } from "./components/TextComments.tsx";
@@ -43,6 +43,7 @@ export function canLocate(thread: Thread, review: Review | undefined, decisions:
   const a = thread.anchor;
   if (a.kind === "decision") return !!decisions?.entries.some((e) => e.id === a.decision);
   if (a.kind === "text") return !!review?.aspects.some((x) => x.id === a.aspect);
+  if (isFullComparison(a)) return review?.round.kind === "incremental" && (review.fullDiff?.some((f) => f.path === a.file) ?? true);
   return !!review?.diff.some((f) => f.path === a.file);
 }
 
@@ -62,7 +63,10 @@ export function useThreadFocus(): (thread: Thread) => void {
       return reveal(here, ++run);
     }
     const path = thread.anchor.kind === "text" ? `/aspects/${thread.anchor.aspect}` : thread.anchor.kind === "decision" ? "/decisions" : "/code";
-    if (location.pathname !== path) navigate(review.link(path));
+    if (location.pathname !== path) {
+      const comparison = path === "/code" && review()?.round.kind === "incremental" && !isFullComparison(thread.anchor) ? "?diff=round" : "";
+      navigate(review.link(path + comparison));
+    }
     setRequest(thread);
     waitFor(thread, ++run);
   };

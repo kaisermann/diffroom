@@ -129,7 +129,9 @@ function ThreadRefBlock(props: { ref: ThreadRef; thread: Thread | null }) {
   const where = (t: Thread) => {
     if (t.anchor.kind === "decision") return { label: `the ${describeAnchor(t.anchor)}`, href: review.link("/decisions", props.ref.round) };
     if (t.anchor.kind !== "text") {
-      return { label: describeAnchor(t.anchor), href: review.link(`/code#${fileAnchor(t.anchor.file)}`, props.ref.round) };
+      const round = review()?.rounds.find((r) => r.id === props.ref.round);
+      const comparison = round?.kind === "incremental" && t.anchor.comparison !== "full" ? "?diff=round" : "";
+      return { label: describeAnchor(t.anchor), href: review.link(`/code${comparison}#${fileAnchor(t.anchor.file)}`, props.ref.round) };
     }
     return { label: "a passage of the review", href: review.link(`/aspects/${t.anchor.aspect}`, props.ref.round) };
   };

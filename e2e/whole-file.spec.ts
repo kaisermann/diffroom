@@ -12,7 +12,7 @@ const lines = (page: Page) => file(page).locator("tr.line");
 const hunks = (page: Page) => file(page).locator("tr.hunk");
 
 test("Whole file shows every line of the file, Changes goes back to the hunks", async ({ page, mex }) => {
-  await page.goto(`${mex.url}code`);
+  await page.goto(`${mex.url}code?diff=round`);
   await expect(hunks(page).first()).toBeVisible();
   await expect(file(page).locator('tr.line[data-line-key="new:1"]')).toHaveCount(0);
 
@@ -30,7 +30,7 @@ test("Whole file shows every line of the file, Changes goes back to the hunks", 
 });
 
 test("f switches between the changes and whole files", async ({ page, mex }) => {
-  await page.goto(`${mex.url}code`);
+  await page.goto(`${mex.url}code?diff=round`);
   await expect(hunks(page).first()).toBeVisible();
   await page.keyboard.press("f");
   await expect(file(page).locator('tr.line[data-line-key="new:1"]')).toBeVisible();
@@ -74,7 +74,7 @@ test("a deleted file shows no note in Whole file", async ({ page, mex }) => {
 
 test("a failed expand says so in the row that was clicked, and only there", async ({ page, mex }) => {
   await page.route("**/api/source*", (route) => route.fulfill({ status: 500, json: { error: "boom" } }));
-  await page.goto(`${mex.url}code`);
+  await page.goto(`${mex.url}code?diff=round`);
   // The hunk's header row and the trailing row below it, which expands down to the end of the file.
   await expect(hunks(page)).toHaveCount(2);
   await hunks(page).last().getByTitle(/^Expand (down|all)$/).click();

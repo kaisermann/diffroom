@@ -21,7 +21,7 @@ test("decisions are collapsed questions that expand to the decision and why", as
 
   // The file is in the reviewed diff: the link opens it on the Code page.
   await refund.getByRole("link", { name: "src/api/orders.ts" }).click();
-  await expect(page).toHaveURL(/\/code#file-src-api-orders-ts$/);
+  await expect(page).toHaveURL(/\/code#file-src:2Fapi:2Forders\.ts$/);
 });
 
 test("the filter narrows to one source, Expand all opens what is shown", async ({ page, mex }) => {
@@ -53,7 +53,7 @@ test("without logged decisions there is no Decisions link; the page itself says 
   await rm(path.join(mex.dir, "breadcrumbs.jsonl"));
   await page.goto(mex.url);
   await expect(page.locator(".aspect-card").first()).toBeVisible();
-  await expect(page.getByRole("link", { name: "Code" })).toBeVisible();
+  await expect(page.locator(".topbar-nav").getByRole("link", { name: /^Changes/ })).toBeVisible();
   await expect(page.getByRole("link", { name: /Decisions/ })).toHaveCount(0);
 
   await page.goto(`${mex.url}decisions`);
@@ -147,7 +147,7 @@ test("a selected piece of a decision is commented on or explained", async ({ pag
 
 test("Conversations lists a thread on a decision and leads to it, through the filter", async ({ page, mex }) => {
   const anchor = { kind: "decision", decision: RELOAD.id, question: RELOAD.question, quote: "one source of truth" };
-  const res = await fetch(`${mex.url}api/threads`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ anchor, text: "For which list?" }) });
+  const res = await fetch(`${mex.url}api/threads`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ anchor, text: "For which list?", round: "02" }) });
   expect(res.ok).toBe(true);
 
   await page.goto(`${mex.url}decisions`);

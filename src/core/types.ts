@@ -74,13 +74,13 @@ export interface DiffRef {
   to?: number;
 }
 
-export type DiffStatus = "added" | "deleted" | "modified" | "renamed";
+export type DiffStatus = "added" | "deleted" | "modified" | "renamed" | "copied";
 
 export interface DiffFile {
   /** Path after the change (the old path for deleted files). */
   path: string;
   /**
-   * `<path>@<hash of the hunks>`: what the reviewer's marks on the file are
+   * `<path>@<hash of the hunks or patch headers>`: what the reviewer's marks on the file are
    * kept under (see `ViewedState`), so they hold only while its diff is the
    * same. A snippet of the file has the key of the file.
    */
@@ -149,6 +149,8 @@ export type Anchor = LineAnchor | FileAnchor | TextAnchor | DecisionAnchor;
 export interface LineAnchor {
   kind: "line";
   file: string;
+  /** The complete comparison in an incremental round; omitted for the round's own diff. */
+  comparison?: "full";
   side: "old" | "new";
   line: number;
   /** First line of a multi-line range; absent for a single line. */
@@ -161,6 +163,7 @@ export interface LineAnchor {
 export interface FileAnchor {
   kind: "file";
   file: string;
+  comparison?: LineAnchor["comparison"];
 }
 
 /** A piece of an aspect's text, identified by the quoted text itself. */
@@ -265,7 +268,7 @@ export interface Draft {
 /** A thread as `POST /api/threads` answers with it, and a draft as the `draft` event carries it: with the round whose ids they use. */
 export type InRound<T> = T & { round: string };
 
-/** What `mex wait` prints, one JSON object per call. */
+/** Events queued for the review agent within a round. */
 export type AgentEvent =
   | { type: "comment"; id: number; anchor: Anchor; text: string; history: Array<{ author: Message["author"]; text: string }>; /** `Thread.changes` as noted so far. */ changes?: RequestedChange[] }
   | { type: "finished"; note?: string; /** Every change the threads ask for, to tell which ones the note leaves out. */ changes?: Array<{ thread: number; text: string }> }

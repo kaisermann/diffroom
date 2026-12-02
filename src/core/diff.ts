@@ -16,6 +16,7 @@ export function parseDiff(patch: string): DiffFile[] {
       continue;
     }
     const file = emptyFile(parseGitHeader(lines[i]));
+    const header = i;
     i++;
 
     // Extended headers until `---`, `Binary files` or the next `diff --git`.
@@ -23,11 +24,12 @@ export function parseDiff(patch: string): DiffFile[] {
       const line = lines[i];
       if (line.startsWith("new file mode")) file.status = "added";
       else if (line.startsWith("deleted file mode")) file.status = "deleted";
-      else if (line.startsWith("rename from ")) {
-        file.status = "renamed";
-        file.oldPath = line.slice("rename from ".length);
-      } else if (line.startsWith("rename to ")) file.path = line.slice("rename to ".length);
-      else if (line.startsWith("Binary files") || line.startsWith("GIT binary patch")) file.binary = true;
+      else if (line.startsWith("rename from ") || line.startsWith("copy from ")) {
+        file.status = line.startsWith("rename") ? "renamed" : "copied";
+        file.oldPath = decodePath(line.slice(line.indexOf(" from ") + 6));
+      } else if (line.startsWith("rename to ") || line.startsWith("copy to ")) {
+        file.path = decodePath(line.slice(line.indexOf(" to ") + 4));
+      } else if (line.startsWith("Binary files") || line.startsWith("GIT binary patch")) file.binary = true;
       i++;
     }
 
@@ -38,6 +40,8 @@ export function parseDiff(patch: string): DiffFile[] {
       if (i < lines.length && lines[i].startsWith("+++ ")) {
         const newName = stripPrefix(lines[i].slice(4));
         i++;
+        file.oldPath = oldName ?? newName ?? file.oldPath;
+        file.path = newName ?? oldName ?? file.path;
         if (oldName === null) file.status = "added";
         else if (newName === null) file.status = "deleted";
       }
@@ -75,7 +79,8 @@ export function parseDiff(patch: string): DiffFile[] {
     }
 
     file.noise = isNoise(file.path);
-    file.key = fileKey(file);
+    const hunklessPatch = file.hunks.length ? "" : lines.slice(header, i).join("\n").replace(/\n+$/, "");
+    file.key = fileKey(file, hunklessPatch);
     files.push(file);
   }
   return files;
@@ -102,21 +107,30 @@ export function diffGaps(hunks: Hunk[], lineCount: number): Gap[] {
 }
 
 /**
- * `diff --git a/old b/new`. Git quotes a path (C-style, in double quotes)
- * when it contains spaces, non-ASCII or control characters.
+ * `diff --git a/old b/new`. Spaces alone do not make Git quote a path.
+ * A changed name has separate rename/copy headers; an unchanged unquoted
+ * name appears twice, so its midpoint is unambiguous even if it contains ` b/`.
  */
 function parseGitHeader(line: string): { oldPath: string; path: string } {
   const rest = line.slice("diff --git ".length);
-  const m = rest.match(/^("(?:[^"\\]|\\.)*"|\S+(?: \S+)*?) ("(?:[^"\\]|\\.)*"|\S+(?: \S+)*)$/);
+  const mid = Math.floor(rest.length / 2);
+  if (rest.startsWith("a/") && rest.startsWith(" b/", mid) && rest.slice(2, mid) === rest.slice(mid + 3)) {
+    const path = rest.slice(2, mid);
+    return { oldPath: path, path };
+  }
+  const m = rest.match(/^("(?:[^"\\]|\\.)*"|a\/.*?) ("(?:[^"\\]|\\.)*"|b\/.*)$/);
   if (m) return { oldPath: stripPrefix(m[1]) ?? m[1], path: stripPrefix(m[2]) ?? m[2] };
   return { oldPath: rest, path: rest };
 }
 
 function stripPrefix(name: string): string | null {
-  let n = name.replace(/\t.*$/, ""); // some tools append a timestamp
-  if (n.startsWith('"') && n.endsWith('"')) n = unquote(n);
+  const n = decodePath(name.replace(/\t.*$/, "")); // some tools append a timestamp
   if (n === "/dev/null") return null;
   return n.replace(/^[ab]\//, "");
+}
+
+function decodePath(name: string): string {
+  return name.startsWith('"') && name.endsWith('"') ? unquote(name) : name;
 }
 
 /** Decodes git's C-style quoting: `"a\\303\\251 b"` -> `aé b`. */
@@ -125,7 +139,9 @@ function unquote(quoted: string): string {
   const s = quoted.slice(1, -1);
   for (let i = 0; i < s.length; i++) {
     if (s[i] !== "\\") {
-      bytes.push(...Buffer.from(s[i], "utf8"));
+      const character = String.fromCodePoint(s.codePointAt(i)!);
+      bytes.push(...Buffer.from(character, "utf8"));
+      i += character.length - 1;
       continue;
     }
     const next = s[++i];
@@ -159,8 +175,8 @@ function emptyFile(p: { oldPath: string; path: string }): DiffFile {
   return { ...p, key: "", status, binary: false, noise: false, hunks: [], additions: 0, deletions: 0 };
 }
 
-/** `DiffFile.key`: the path and an FNV-1a hash of the hunks; a collision only costs a wrongly kept mark. */
-function fileKey(file: DiffFile): string {
+/** `DiffFile.key`: the path and an FNV-1a hash of the changes; a collision only costs a wrongly kept mark. */
+function fileKey(file: DiffFile, hunklessPatch: string): string {
   let h = 0x811c9dc5;
   const add = (s: string) => {
     for (let i = 0; i < s.length; i++) h = Math.imul(h ^ s.charCodeAt(i), 0x01000193);
@@ -169,6 +185,7 @@ function fileKey(file: DiffFile): string {
     add(`@${hunk.oldStart},${hunk.newStart}`);
     for (const line of hunk.lines) add(line.kind[0] + line.text + "\n");
   }
+  if (hunklessPatch) add(hunklessPatch);
   return `${file.path}@${(h >>> 0).toString(16)}`;
 }
 

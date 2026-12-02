@@ -101,10 +101,11 @@ ${CLAUDE_PLUGIN_ROOT}/bin/mex wait
 It blocks up to 50 seconds and prints one JSON event:
 
 - `{"type":"timeout"}` - nothing happened; call `mex wait` again. Keep looping silently, do not report timeouts.
+- Use the comment's `id` exactly as printed (`round/thread`, for example `02/3`). If the event includes a `patch` path, read the anchor's file or lines in that patch before answering; the reviewer commented on the whole change.
 - `{"type":"comment","id":N,"anchor":{...},"text":"...","history":[...]}` - the user asked something and the server could not answer it itself, so it is yours to answer (rare: normally you never see comments). `anchor` is one of: lines of the diff (`{"kind":"line","file","side","line"}`; `side` is `old` for deleted lines, `new` otherwise; a range of lines also has `startSide` and `startLine` and runs from there to `side`/`line` in the order of the unified diff, so it may start in deleted lines and end in added ones - read the whole range), a file as a whole (`{"kind":"file","file"}`), a passage of an aspect (`{"kind":"text","aspect","quote"}`), or a decision of the Decisions page (`{"kind":"decision","decision","question"}`: the logged decision with that id and question as a whole, or with `quote` that passage of it; the log is the branch's `.jsonl` file in `.mex/breadcrumbs/`). `history` holds the earlier messages of the same thread, and `changes`, when there are any, the changes to the code the thread has noted so far, each with its `id`. Answer it from the code (read whatever you need), briefly and concretely, in markdown, then:
 
   ```
-  ${CLAUDE_PLUGIN_ROOT}/bin/mex answer N <<'EOF'
+  ${CLAUDE_PLUGIN_ROOT}/bin/mex answer 02/3 <<'EOF'
   <your answer>
   EOF
   ```

@@ -142,7 +142,7 @@ function FileNode(props: TreeProps & { file: DiffFile; name: string; depth: numb
         class="tree-row tree-file"
         classList={{ current: current(), viewed: viewed(), noise: props.file.noise }}
         style={{ "--depth": props.depth }}
-        title={props.file.status === "renamed" ? `${props.file.oldPath} → ${props.file.path}` : props.file.path}
+        title={props.file.status === "renamed" || props.file.status === "copied" ? `${props.file.oldPath} → ${props.file.path}` : props.file.path}
         onClick={() => props.onSelect(props.file)}
       >
         <label class="viewed-hit" onClick={(e) => e.stopPropagation()}>

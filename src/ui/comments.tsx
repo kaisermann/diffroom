@@ -26,9 +26,9 @@ export interface CommentsApi {
   /** Threads on a logged decision: on a piece of its text or on the whole of it. */
   threadsForDecision: (decision: string) => Thread[];
   /** Line threads of a file, keyed by `${side}:${line}` of their last line. */
-  lineThreads: (file: string) => Map<string, Thread[]>;
+  lineThreads: (file: string, comparison?: LineAnchor["comparison"]) => Map<string, Thread[]>;
   /** Threads on a file as a whole. */
-  fileThreads: (file: string) => Thread[];
+  fileThreads: (file: string, comparison?: LineAnchor["comparison"]) => Thread[];
   /** The answer to the last comment of `thread` in progress: what is written of it, or what the answerer is doing before it writes. */
   draftFor: (thread: Thread) => Draft | undefined;
   /** A conversation with no thread yet, for a comment being written. */
@@ -80,20 +80,23 @@ export function CommentsProvider(props: { children: JSX.Element }) {
   };
   const api: CommentsApi = {
     state,
-    readOnly: () => state()?.readOnly ?? !review.isLatest(),
+    readOnly: () => {
+      const shown = state();
+      return !shown || shown.readOnly || shown.finished || shown.round !== review()?.round.id || !review.isLatest();
+    },
     threadsFor: (anchor) => threads().filter((t) => sameAnchor(t.anchor, anchor)),
     threadsForAspect: (aspect) => threads().filter((t) => t.anchor.kind === "text" && t.anchor.aspect === aspect),
     threadsForDecision: (decision) => threads().filter((t) => t.anchor.kind === "decision" && t.anchor.decision === decision),
-    lineThreads: (file) => {
+    lineThreads: (file, comparison) => {
       const map = new Map<string, Thread[]>();
       for (const t of threads()) {
-        if (t.anchor.kind !== "line" || t.anchor.file !== file) continue;
+        if (t.anchor.kind !== "line" || t.anchor.file !== file || t.anchor.comparison !== comparison) continue;
         const key = lineKey(t.anchor);
         map.set(key, [...(map.get(key) ?? []), t]);
       }
       return map;
     },
-    fileThreads: (file) => threads().filter((t) => t.anchor.kind === "file" && t.anchor.file === file),
+    fileThreads: (file, comparison) => threads().filter((t) => t.anchor.kind === "file" && t.anchor.file === file && t.anchor.comparison === comparison),
     draftFor: (thread) => {
       const round = state()?.round;
       const draft = round === undefined ? undefined : drafts()[keyOf(round, thread.id)];
@@ -114,7 +117,7 @@ export function CommentsProvider(props: { children: JSX.Element }) {
     start: async (anchor, text, as) => {
       // `as` gets the thread's id before the thread is listed, or the thread would be rendered anew. The server's
       // `threads` event can get here before the response, so the threads fetched meanwhile wait for it.
-      const posted = postJson<InRound<Thread>>("/api/threads", { anchor, text }).then((thread) => {
+      const posted = postJson<InRound<Thread>>("/api/threads", { anchor, text, round: state()?.round }).then((thread) => {
         const key = keyOf(thread.round, thread.id);
         if (as && !known.has(key)) {
           known.set(key, as);
@@ -126,7 +129,7 @@ export function CommentsProvider(props: { children: JSX.Element }) {
       await refetch();
     },
     reply: async (threadId, text) => {
-      await postJson(`/api/threads/${threadId}/messages`, { text });
+      await postJson(`/api/threads/${threadId}/messages`, { text, round: state()?.round });
       await refetch();
     },
     finish: async (note) => {
