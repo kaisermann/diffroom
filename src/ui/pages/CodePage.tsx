@@ -5,7 +5,7 @@ import { useReview } from "../review.tsx";
 import { useComments } from "../comments.tsx";
 import { useViewed } from "../viewed.tsx";
 import { createCodeNav } from "../codeNav.ts";
-import { Diff, fileAnchor, settleChunksIn, type DiffMode } from "../components/Diff.tsx";
+import { codeSelection, Diff, fileAnchor, settleChunksIn, type DiffMode } from "../components/Diff.tsx";
 import { settleSlides } from "../slide.ts";
 import { FileTree, buildTree, treeFiles } from "../components/FileTree.tsx";
 import { useSelectionPopover } from "../components/TextComments.tsx";
@@ -170,7 +170,7 @@ export function CodePage() {
   });
   let filter!: HTMLInputElement;
   // Text selected inside a line thread can be quoted in a reply to it.
-  const selection = useSelectionPopover(() => main);
+  const selection = useSelectionPopover(() => main, codeSelection);
   const nav = createCodeNav(() => root);
   const [current, setCurrent] = createSignal<string>();
   const [position, setPosition] = createSignal({ index: 0, total: 0 });

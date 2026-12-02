@@ -8,7 +8,7 @@ import { isRange, lineLabel, rangeStart } from "../../core/anchor.ts";
 import { lineKey, lineOf, useComments, type Conversation } from "../comments.tsx";
 import { useViewed } from "../viewed.tsx";
 import { CommentThread, type FirstComment } from "./CommentThread.tsx";
-import { isThreadCollapsed, threadSummary, toggleThreadCollapsed } from "./TextComments.tsx";
+import { isThreadCollapsed, threadSummary, toggleThreadCollapsed, type CodeSelection } from "./TextComments.tsx";
 import { ChevronDownIcon, ExpandAllIcon, ExpandDownIcon, ExpandUpIcon, PlusIcon } from "../icons.tsx";
 import { createSlide } from "../slide.ts";
 
@@ -353,6 +353,19 @@ const DRAG_THRESHOLD = 4;
 
 type Selection = { from: DiffLine; to: DiffLine };
 
+const codeSelectionByTable = new WeakMap<HTMLElement, (first: string, last: string) => CodeSelection | undefined>();
+
+/** Resolves selected code inside one diff table to the existing line-comment actions. */
+export function codeSelection(first: Text, last: Text): CodeSelection | undefined {
+  const start = first.parentElement?.closest<HTMLTableCellElement>("td.code[data-line-key]");
+  const end = last.parentElement?.closest<HTMLTableCellElement>("td.code[data-line-key]");
+  const table = start?.closest<HTMLElement>(".diff-body");
+  if (!start || !end || !table || table !== end.closest(".diff-body")) return;
+  // In split view the two columns are different versions of the file.
+  if (start.cellIndex !== end.cellIndex) return;
+  return codeSelectionByTable.get(table)?.(start.dataset.lineKey!, end.dataset.lineKey!);
+}
+
 /**
  * Comment state shared by both table layouts: existing threads per line, the
  * lines being commented on, and the lines of the thread under the pointer.
@@ -391,12 +404,32 @@ function useLineComments(file: () => DiffFile, lines: () => DiffLine[], wholeCha
   };
   const shown = createMemo(() => spanOf(live() ?? committed()));
   const composed = createMemo(() => spanOf(committed()));
-  const selectionAnchor = (): LineAnchor => {
-    const { first, last } = composed()!;
+  const rangeAnchor = ({ first, last }: { first: DiffLine; last: DiffLine }): LineAnchor => {
     const end = anchorOf(last);
     if (first === last) return end;
     const start = anchorOf(first);
     return { ...end, startSide: start.side, startLine: start.line };
+  };
+  const selectionAnchor = () => rangeAnchor(composed()!);
+  const selectCode = (first: string, last: string): CodeSelection | undefined => {
+    const from = byKey().get(first);
+    const to = byKey().get(last);
+    if (!from || !to) return;
+    const selection = { from, to };
+    const anchor = rangeAnchor(spanOf(selection)!);
+    const stillShown = () => host?.isConnected && !comments.readOnly() && byKey().get(first) === from && byKey().get(last) === to;
+    return {
+      kind: "code",
+      comment: () => {
+        if (!stillShown()) return;
+        setLive(selection);
+        commit();
+      },
+      explain: async (text) => {
+        if (!stillShown()) throw new Error("The selected lines are no longer shown.");
+        await comments.start(anchor, text);
+      },
+    };
   };
   const within = (line: DiffLine, lo: number, hi: number) => {
     const i = order().get(keyOf(line));
@@ -451,7 +484,10 @@ function useLineComments(file: () => DiffFile, lines: () => DiffLine[], wholeCha
     anchorOf,
     keyOf,
     canComment: () => !comments.readOnly(),
-    setHost: (el: HTMLElement) => (host = el),
+    setHost: (el: HTMLElement) => {
+      host = el;
+      codeSelectionByTable.set(el, selectCode);
+    },
     /** The shown line with this `data-line-key`. */
     lineOf: (key: string) => byKey().get(key),
     hasSelection: () => !!shown(),
@@ -534,7 +570,7 @@ function UnifiedTable(props: { file: DiffFile; blocks: Block[]; expansion: Expan
                       {marker(row.line)}
                       <AddCommentButton lc={lc} line={row.line} />
                     </td>
-                    <td class="code" innerHTML={row.line.html} />
+                    <td class="code" innerHTML={row.line.html} data-line-key={lc.keyOf(row.line)} />
                   </tr>
                   <LineThreads line={row.line} lc={lc} cols={4} />
                 </>
