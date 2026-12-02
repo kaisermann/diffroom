@@ -1,10 +1,10 @@
 import { spawnSync } from "node:child_process";
 import { createHash } from "node:crypto";
-import { appendFile, readFile } from "node:fs/promises";
+import { appendFile, readFile, writeFile } from "node:fs/promises";
 import path from "node:path";
 import { expect, publicationArgs, test } from "./fixtures.ts";
 
-test("Home links to the round delta and an earlier round falls back to the file footprint", async ({ page, mex }) => {
+test("Home links to the round delta and an unwritten round points to the notebook and Changes", async ({ page, mex }) => {
   await page.setViewportSize({ width: 375, height: 812 });
   await page.goto(`${mex.url}home`);
   await expect(page.getByRole("heading", { name: "Cancelling an order" })).toBeVisible();
@@ -18,8 +18,24 @@ test("Home links to the round delta and an earlier round falls back to the file 
   await page.getByRole("link", { name: "Home", exact: true }).click();
   await page.locator(".round-picker").selectOption("01");
   await expect(page).toHaveURL(`${mex.url}home?round=01`);
-  await expect(page.getByRole("heading", { name: "Where edits landed" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "No notebook for this round yet" })).toBeVisible();
+  await expect(page.getByText("Ask your review agent to map what changed", { exact: false })).toBeVisible();
+  await expect(page.getByRole("link", { name: /View \d+ files in Changes/ })).toHaveAttribute("href", "/code?round=01");
+  await expect(page.locator(".overview-footprint")).toHaveCount(0);
   await expect(page.getByRole("heading", { name: "Cancelling an order" })).toHaveCount(0);
+});
+
+test("Home distinguishes a saved notebook that is invalid from one describing an earlier patch", async ({ page, mex }) => {
+  const report = path.join(mex.dir, "02", "map.json");
+  await writeFile(report, "{");
+  await page.goto(`${mex.url}home`);
+  await expect(page.getByRole("heading", { name: "The saved notebook could not be read" })).toBeVisible();
+  await expect(page.locator(".overview-footprint")).toHaveCount(0);
+
+  await writeFile(report, JSON.stringify({ patch: "earlier-patch", content: { title: "Earlier notebook" } }));
+  await expect(page.getByRole("heading", { name: "The saved notebook describes an earlier patch" })).toBeVisible();
+  await expect(page.getByRole("link", { name: "View 2 files in Changes" })).toBeVisible();
+  await expect(page.locator(".overview-footprint")).toHaveCount(0);
 });
 
 test("notebook sections arrive during review without stealing focus or losing a comment draft", async ({ page, mex }) => {
@@ -135,7 +151,11 @@ test("a Mermaid sequence replaces the concept map, with evidence links even if r
   await expect(page.getByRole("heading", { name: "Order row" })).toHaveCount(0);
   const evidence = page.getByRole("link", { name: "src/api/orders.ts patch" });
   await expect(evidence).toHaveAttribute("href", "/code?round=02&diff=round#file-src:2Fapi:2Forders.ts");
-  await expect(page.getByRole("heading", { name: "Files outside the map" })).toBeVisible();
+  const outside = page.locator("summary").filter({ hasText: "Files outside the map" });
+  await expect(outside).toBeVisible();
+  await expect(page.locator(".overview-footprint")).toBeHidden();
+  await outside.click();
+  await expect(page.locator(".overview-footprint")).toBeVisible();
 
   expect(write("flowchart TD\n%%{init: {'securityLevel':'loose'}}%%\nA --> B").status).toBe(1);
   expect(write("sequenceDiagram\nthis is not a sequence").status).toBe(0);
@@ -215,7 +235,7 @@ test("the Home notebook mixes a concept map, multiple diagrams, and a keyboard-o
     const diagram = page.getByRole("img", { name });
     await expect.poll(() => diagram.evaluate((image: HTMLImageElement) => image.naturalWidth)).toBeGreaterThan(0);
   }
-  await expect(page.getByRole("heading", { name: "Files outside the map" })).toHaveCount(0);
+  await expect(page.locator("summary").filter({ hasText: "Files outside the map" })).toHaveCount(0);
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(320);
   await example.getByRole("link", { name: `${row} patch` }).click();
   await expect(page).toHaveURL(/\/code\?round=02&diff=round#file-src:2Fui:2FOrderRow.tsx$/);
