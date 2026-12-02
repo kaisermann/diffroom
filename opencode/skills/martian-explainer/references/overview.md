@@ -48,7 +48,9 @@ For a notebook, add an optional one-sentence `intro` and one to six ordered `sec
 - `concept-map`: set `nodes` to the same array as in a standalone concept map. Use it where the reviewer needs to get oriented before going deeper.
 - `diagram`: set `mermaid` to the same object as above. Add another diagram section when it answers a different question.
 - `example`: write a short `prompt` for the choice and two to five `cases` with distinct `label`s. The first is selected initially. Each case has a `result`, one to six ordered `steps`, and supporting `files` from `diff.patch`. The browser displays the authored cases; the report contains data only.
-- `pending`: reserve a section by title while writing it. Publish the outline first when the work will take time. One publisher collects section results and resubmits the complete notebook whenever a section is ready. Keep completed sections and fill each placeholder in place; remove unneeded placeholders. If a save reports missing completed sections, read the saved `map.json` and keep those sections on retry. Use `--replace` only when intentionally rewriting completed sections. If the publication source is stale, reread the round before preparing a new report.
+- `pending`: reserve a section by title while writing it. Publish the outline first when the work will take time. One publisher collects section results and resubmits the complete notebook whenever a section is ready. Keep completed sections and fill each placeholder in place; remove unneeded placeholders.
+
+If a save would drop or change published content, read the saved `map.json` and keep that content on retry. `--replace` explicitly allows rewriting a completed map, diagram, notebook section, or Other finding. If the publication source is stale, reread the round before preparing a new report.
 
 Open the review before writing the notebook so the reviewer can use Changes immediately. Save sections as they become useful instead of waiting for the whole notebook. Home marks pending sections in place and shows a New badge elsewhere in the review when content arrives.
 
