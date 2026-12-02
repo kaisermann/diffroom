@@ -50,7 +50,7 @@ For example, five inspected imports for an additive SDK export can read as one c
 | Existing Client imports and query types | Two consumers use existing APIs. No new layout caller was found in the searched source. |
 | Still unknown | Downstream builds were not run; external consumers were not searched. |
 
-This view gives the search result and its limits in one screen. Keep the per-consumer evidence for inspection. Use a dependency diagram only when the edges show a meaningful path, such as where a changed type crosses packages or where a migration stops.
+Use that comparison to choose what goes first. In the notebook, let the reviewer choose a contract and see its edges into actual consumers. Label an edge with the used import, operation, or value; an arrow to a repository name alone doesn't explain the relationship. Keep the patch and checked consumer source clickable from the trace. Follow with a comparison only when it demonstrates something new, such as what happens if one consumer adopts the new contract. Label that scenario as a what-if, and keep the untested boundaries visible.
 
 ## Diagrams
 

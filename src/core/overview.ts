@@ -3,6 +3,7 @@ import { readFile } from "node:fs/promises";
 import { isDeepStrictEqual } from "node:util";
 import path from "node:path";
 import { isMermaidSource } from "./mermaid.ts";
+import { isImpactReport, type ImpactReport } from "./impact.ts";
 import { publishArtifact, readOptional, removeTemporary } from "./publication.ts";
 
 /** A concept in the change. Arrows connect only adjacent concepts. */
@@ -41,18 +42,6 @@ export type ChangeMap = {
   | { mermaid: MapDiagram }
   | { intro?: string; sections: NotebookSection[] }
 );
-
-/** An opt-in report of what the agent inspected beyond the patch. */
-export type ImpactReport = {
-  searched: string[];
-  relationships: {
-    consumer: string;
-    relationship: string;
-    evidence: string;
-    verification: string;
-  }[];
-  unchecked: string[];
-};
 
 /** Whether a saved report is available for the exact patch being viewed. */
 export type Overview<T> =
@@ -108,16 +97,6 @@ function isChangeMap(value: unknown, files: Set<string>): value is ChangeMap {
   }
   if (mermaid !== undefined) return nodes === undefined && isDiagram(mermaid);
   return isNodes(nodes);
-}
-
-function isImpactReport(value: unknown): value is ImpactReport {
-  return isObject(value) &&
-    isTextList(value.searched) && value.searched.length > 0 &&
-    isTextList(value.unchecked) &&
-    Array.isArray(value.relationships) &&
-    value.relationships.every((item) => isObject(item) &&
-      isText(item.consumer) && isText(item.relationship) && isText(item.evidence) && isText(item.verification),
-    );
 }
 
 const validators: { [K in OverviewKind]: (value: unknown, files: Set<string>) => value is OverviewContent[K] } = {

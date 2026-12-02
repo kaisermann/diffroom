@@ -108,22 +108,71 @@ Read the active workspace’s instructions to identify repositories, search tool
 
 Start with concrete contracts from the patch: symbols, API routes, events, config keys, or schema fields. Follow them through imports, consumers, and runtime configuration as applicable. Use docs and indexes to find leads, then check those leads against source. Record where you searched, the source and revision that support each relationship, and what verification actually ran. List relevant sources you could not check. An empty `relationships` list means none found in the sources searched.
 
-Use the [visual Impact guidance](visual-explanations.md#impact-show-the-result-of-the-search) to plan the story. The current Impact page renders plain text fields, so start each relationship with its short consumer outcome and keep evidence and verification in their own fields. If you also summarize in chat, show the grouped result and the biggest unknown in a compact comparison instead of copying each finding. Keep the full evidence in Impact.
+Use the [visual Impact guidance](visual-explanations.md#impact-show-the-result-of-the-search) to plan the notebook. Compose up to six ordered `sections`. Start with the one that best answers the reviewer’s main question:
+
+- **`trace`**: name the changed `contracts`. For each, label what it does now, which patch `files` establish that, and which observed `systems` it connects to. A system edge names a finding by `id` and says what crosses the edge in `via`. An empty `systems` array means no edge is drawn; state the actual search result in `outcome`.
+- **`compare`**: give `cases` with the same starting conditions on both sides. Show short `before` and `after` values or calls. Use `takeaway` to point to where a reviewer would act. Set `basis` to `illustrated` for behavior traced in the patch or `what-if` for a proposed change; both are authored examples rather than executions. Link relevant patch `files` and consumer `findings`.
+
+Use short, distinct choice labels and leave the most useful case selected by default. Every linked finding needs a stable `id`, an `effect` (`change-required`, `existing-use`, or `unverified`), and structured `evidence` with the verified `owner/repo`, full commit SHA, file, and line or inclusive range. Use `existing-use` for an inspected edge without a demonstrated change; it makes no claim about downstream build compatibility. Put the widest relevant uncertainty in the notebook summary and the full limits under `unchecked`. Use `next` only when the evidence points to a specific follow-up.
 
 ```json
 {
   "patch": "<SHA-256 of diff.patch>",
   "content": {
-    "searched": ["orders-service and order-console at their recorded revisions"],
+    "searched": ["Orders API and order console call sites"],
     "relationships": [
       {
+        "id": "console",
         "consumer": "Order console",
-        "relationship": "Calls the cancellation API through the generated client.",
-        "evidence": "order-console@<commit>:src/orders/cancel.ts:23",
+        "relationship": "The caller refreshes without reading the cancellation result.",
+        "effect": "existing-use",
+        "evidence": {
+          "repo": "example/order-console",
+          "revision": "<40-character commit SHA>",
+          "file": "src/orders/cancel.ts",
+          "line": 23,
+          "endLine": 25
+        },
         "verification": "Call site inspected; compatibility test not run."
       }
     ],
-    "unchecked": ["Partner clients; source unavailable."]
+    "unchecked": ["Partner clients; source unavailable."],
+    "notebook": {
+      "title": "Who sees that cancellation changed nothing?",
+      "summary": "The API exposes the result. The inspected console still only refreshes.",
+      "next": "Check the generated client before using the return value in the console.",
+      "sections": [
+        {
+          "kind": "trace",
+          "title": "Who uses the cancellation contract?",
+          "prompt": "Choose a contract",
+          "contracts": [
+            {
+              "label": "Cancellation result",
+              "outcome": "Returns false when no pending order was updated.",
+              "files": ["src/api/orders.ts"],
+              "systems": [{ "finding": "console", "via": "Generated API client" }]
+            }
+          ]
+        },
+        {
+          "kind": "compare",
+          "title": "What does a stale console row show?",
+          "prompt": "Choose a situation",
+          "basis": "what-if",
+          "cases": [
+            {
+              "label": "Already paid",
+              "before": "Refreshes without a warning",
+              "after": "If it reads false: warns, then refreshes",
+              "takeaway": "Feedback changes; the paid order still isn't written.",
+              "files": ["src/api/orders.ts"],
+              "findings": ["console"]
+            }
+          ]
+        }
+      ]
+    }
   }
 }
 ```

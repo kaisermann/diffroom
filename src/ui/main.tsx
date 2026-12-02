@@ -6,7 +6,8 @@ import { MainPage } from "./pages/MainPage.tsx";
 import { AspectPage } from "./pages/AspectPage.tsx";
 import { CodePage } from "./pages/CodePage.tsx";
 import { DecisionsPage } from "./pages/DecisionsPage.tsx";
-import { HomePage, ImpactPage } from "./pages/OverviewPage.tsx";
+import { HomePage } from "./pages/OverviewPage.tsx";
+import { ImpactPage } from "./pages/ImpactPage.tsx";
 
 render(
   () => (
