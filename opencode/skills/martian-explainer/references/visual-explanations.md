@@ -11,8 +11,12 @@ Before publishing, look at the first screen at phone width using only the title,
 | Get oriented: see which concepts changed and how the neighboring parts connect. | A short concept map (`nodes`). Trace the same request, record, or example through the changed parts, and link each claim to the patch. If the arrows add no information to the example, leave the map out. |
 | Understand a boundary, sequence, branch, or lifecycle that would be hard to reconstruct from prose. | A Mermaid diagram. Give it one question and keep its scope at the level needed to answer it. |
 | Find out what changes when one input, starting state, or assumption varies. | An interactive example. Give the reader an ordinary case by default, then offer contrasting cases that reveal a real branch, limit, or consequence. |
-| Understand several distinct questions about one change. | A Home notebook (`sections`). Lead with the most useful concrete case; put the overview or internal ownership after it if those answer a separate question. Add another section only if it changes what the reader learns. |
+| Understand several distinct questions about one change. | A Home notebook (`sections`). Name what this round enables, then use a worked visual to show it. Add another section only if it changes what the reader learns. |
 | Compare exact outcomes or the same scenario before and after the patch. | A small table or matched pair in Review. Keep inputs, labels, and capture point comparable. Use a chart only when a measured pattern or magnitude is the point; name the units and conditions. |
+
+## Frame Home for a first-time reader
+
+Write the title and opening so a reader can tell what changed in this round and what they can do with it before learning the example. For a follow-up that adds one operation, name that operation. Read just the title and opening on the rendered page: can you still answer what the patch enables? If swapping the sample input would make the title inaccurate, use that detail in the example heading instead, unless it is itself what changed.
 
 ## Worked comparison: the order changed while you were looking
 
@@ -27,9 +31,9 @@ This shows where the patch acts: it exposes the outcome of the existing write co
 
 ## Worked rewrite: a layout binding
 
-**Weak:** `Layout declaration → Shared path engine → Native SDK binding`. The arrows name the handoffs, but you still can't predict what address or value a caller gets.
+**Home title:** “Declare a Firestore layout once.” The opening says that one declaration supplies typed paths and matches, and can be bound to either SDK for native references and queries.
 
-**Show:** hold `routeId = r` and `stopId = s` fixed. Change the parent:
+**Example section:** “Same stop ID, two Firestore addresses.” Hold `routeId = r` and `stopId = s` fixed. Change the parent:
 
 ```text
 team t  ── routes/r ───────── stops/s  → teams/t/routes/r/stops/s
@@ -37,6 +41,8 @@ user u  ── shared_routes/r ── stops/s  → users/u/shared_routes/r/stops
 ```
 
 If the next question is what comes back from the SDK, use a short call/result pair, such as `bound.matchDocument(foreignRef, "stop") → null`. Keep one real value visible in each branch, and link the existing test or source that supports the outcome. Add the layer names only where they help explain a difference.
+
+If a later round only adds `.new()` to bound document selectors, title that round “Generate a document reference with an automatic ID.” A stop under an existing route can still illustrate the call.
 
 ## Impact: show the result of the search
 
