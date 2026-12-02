@@ -93,6 +93,12 @@
   --radius-sm: 6px;
   --radius: 8px;
   --radius-lg: 12px;
+  --space-1: 4px;
+  --space-2: 8px;
+  --space-3: 12px;
+  --space-4: 16px;
+  --space-6: 24px;
+  --space-8: 32px;
   --control-h: 28px;
   --ease-out: cubic-bezier(0.23, 1, 0.32, 1);
 
@@ -496,39 +502,50 @@ code {
   padding: 24px;
 }
 
+.page:has(> .overview-page) {
+  padding: clamp(var(--space-6), 5vw, 48px) clamp(var(--space-4), 4vw, var(--space-8));
+}
 .overview-page {
   display: grid;
-  gap: 20px;
-  padding-block: 12px;
-  overflow-wrap: anywhere;
+  gap: var(--space-6);
+  overflow-wrap: break-word;
+}
+.overview-header {
+  display: grid;
+  justify-items: start;
+  gap: var(--space-2);
 }
 .overview-header h1 {
-  margin: 4px 0 8px;
+  margin: 0;
   font-size: clamp(26px, 5vw, 40px);
   letter-spacing: -0.035em;
   line-height: 1.12;
+  text-wrap: balance;
 }
 .overview-page p {
   margin: 0;
 }
 .overview-page a {
+  overflow-wrap: anywhere;
   text-decoration: underline;
   text-underline-offset: 3px;
 }
 .overview-label {
   color: var(--fg-muted);
-  font: 600 11px/1.5 var(--mono);
+  font: 600 12px/1.5 var(--mono);
   text-transform: uppercase;
   letter-spacing: 0.06em;
 }
 .overview-panel {
+  container-type: inline-size;
   margin: 0;
-  padding: clamp(12px, 3vw, 20px);
+  min-inline-size: 0;
+  padding: clamp(var(--space-4), 3vw, var(--space-6));
   border: 1px solid var(--border);
   border-radius: var(--radius-lg);
 }
 .overview-panel h2 {
-  margin: 0 0 8px;
+  margin: 0 0 var(--space-2);
   font-size: 18px;
 }
 .overview-panel h3 {
@@ -540,13 +557,16 @@ code {
   flex-wrap: wrap;
   align-items: baseline;
   justify-content: space-between;
-  gap: 0 12px;
-  margin-block-end: 8px;
+  gap: var(--space-1) var(--space-3);
+  margin-block-end: var(--space-4);
+}
+.overview-heading h2 {
+  margin: 0;
 }
 .overview-map {
   display: grid;
   grid-template-columns: repeat(calc(var(--nodes) - 1), minmax(0, 1fr) minmax(0, 84px)) minmax(0, 1fr);
-  gap: 6px;
+  gap: var(--space-2);
 }
 .overview-map:has(> :only-child) {
   grid-template-columns: minmax(0, 1fr);
@@ -556,7 +576,7 @@ code {
   inline-size: fit-content;
   max-inline-size: 100%;
   margin-inline: auto;
-  padding: 8px;
+  padding: var(--space-2);
   border-radius: var(--radius);
   background: white;
 }
@@ -564,13 +584,14 @@ code {
   overflow: auto;
 }
 .overview-panel .overview-evidence {
-  margin-block-start: 12px;
+  margin-block-start: var(--space-4);
 }
 .overview-node {
   display: grid;
   align-content: start;
-  gap: 5px;
-  padding: 12px;
+  min-inline-size: 0;
+  gap: var(--space-1);
+  padding: var(--space-4);
   border: 1px solid var(--border-strong);
   border-radius: var(--radius);
   background: var(--bg-subtle);
@@ -584,11 +605,13 @@ code {
 .overview-node a {
   justify-self: start;
   min-block-size: 24px;
+  display: inline-flex;
+  align-items: center;
 }
 .overview-connections {
   align-self: center;
   display: grid;
-  gap: 8px;
+  gap: var(--space-2);
   color: var(--fg-muted);
   font-size: 12px;
   line-height: 1.25;
@@ -609,26 +632,26 @@ code {
 }
 .overview-other,
 .overview-finding + .overview-finding {
-  margin-block-start: 14px;
-  padding-block-start: 12px;
+  margin-block-start: var(--space-4);
+  padding-block-start: var(--space-4);
   border-block-start: 1px solid var(--border);
 }
 .overview-panel ul {
-  margin: 4px 0 0;
+  margin: var(--space-2) 0 0;
   padding-inline-start: 20px;
 }
-.overview-footprint li + li,
+.overview-panel li + li,
 .overview-finding p + p {
-  margin-block-start: 6px;
+  margin-block-start: var(--space-2);
 }
 .overview-footprint summary {
   min-block-size: 24px;
   cursor: pointer;
 }
 .overview-panel ul + h2 {
-  margin-block-start: 16px;
+  margin-block-start: var(--space-4);
 }
-@media (max-width: 720px) {
+@container (inline-size < 40rem) {
   .overview-map {
     grid-template-columns: minmax(0, 1fr);
   }
@@ -641,7 +664,7 @@ code {
   .overview-connections p {
     display: flex;
     align-items: center;
-    gap: 8px;
+    gap: var(--space-2);
   }
   .overview-arrow {
     order: -1;
@@ -836,6 +859,9 @@ code {
   margin: 0.5em 0;
   border: 1px solid var(--border);
   border-radius: var(--radius);
+}
+.prose .mermaid-image {
+  margin-block: var(--space-4);
 }
 
 /* Main page */
@@ -1327,8 +1353,8 @@ button.margin-card-head {
   flex-wrap: wrap;
   display: flex;
   justify-content: flex-end;
-  gap: 8px;
-  margin-top: 8px;
+  gap: var(--space-2);
+  margin-block-start: var(--space-3);
 }
 /* Comment and Cancel one step up from the toolbars', beside the text they send. */
 .composer-actions .button {
@@ -2214,18 +2240,63 @@ kbd + kbd {
 }
 /* "Finish review": the final review note. */
 .finish-modal {
-  width: min(720px, calc(100vw - 32px));
+  --finish-gutter: clamp(var(--space-4), 4vw, var(--space-8));
+  display: grid;
+  grid-template-rows: auto minmax(0, 1fr) auto;
+  width: min(680px, calc(100vw - var(--space-6)));
+  max-block-size: calc(100vh - var(--space-6));
+  max-block-size: calc(100dvh - var(--space-6));
+  padding: 0;
+}
+.finish-header,
+.finish-body,
+.finish-actions {
+  padding-inline: var(--finish-gutter);
+}
+.finish-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+  padding-block: var(--space-4) var(--space-2);
+}
+.finish-header h2 {
+  margin: 0;
+  font-size: 20px;
+  line-height: 26px;
+  letter-spacing: -0.4px;
+}
+.finish-body {
+  display: grid;
+  gap: var(--space-6);
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  padding-block: var(--space-1) var(--space-6);
 }
 .finish-summary {
-  margin: 0 0 10px;
-  font-size: 13px;
+  max-inline-size: 62ch;
+  margin: 0;
+  font-size: 14px;
+  line-height: 20px;
+}
+.finish-note-field {
+  display: grid;
+  gap: var(--space-2);
+}
+.finish-note-field label,
+.pending-review-comments h3 {
+  margin: 0;
+  font-size: 14px;
+  font-weight: 600;
+}
+.finish-note-field label span {
+  font-weight: 400;
 }
 .finish-note {
   display: block;
   width: 100%;
-  min-height: 260px;
-  max-height: 60vh;
-  padding: 10px 12px;
+  min-block-size: 104px;
+  padding: var(--space-3);
   font: inherit;
   font-size: 14px;
   line-height: 20px;
@@ -2235,31 +2306,69 @@ kbd + kbd {
 }
 .finish-actions {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   justify-content: flex-end;
-  gap: 8px;
-  margin-top: 12px;
+  gap: var(--space-2);
+  padding-block: var(--space-3);
+  border-block-start: 1px solid var(--border);
 }
 .pending-review-list {
-  margin: 0;
-  padding-inline-start: 24px;
+  list-style: none;
+  display: grid;
+  gap: var(--space-2);
+  margin: var(--space-2) 0 0;
+  padding: 0;
 }
-.pending-review-list li + li {
-  margin-block-start: 12px;
+.pending-review-list li {
+  display: grid;
+  gap: var(--space-2);
+  min-inline-size: 0;
+  padding: var(--space-3) var(--space-4);
+  background: var(--bg-subtle);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+}
+.pending-review-list strong {
+  color: var(--fg-muted);
+  font-size: 12px;
+  font-weight: 500;
+  overflow-wrap: anywhere;
 }
 .pending-review-list p {
+  margin: 0;
   white-space: pre-wrap;
   overflow-wrap: anywhere;
 }
+.pending-comment-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+}
 .pending-review-list textarea {
-  display: block;
-  inline-size: 100%;
-  margin-block: 4px;
-  min-block-size: 4em;
+  min-block-size: 80px;
 }
 .finish-hint {
   margin-right: auto;
   font-size: 12px;
+}
+@media (max-width: 30rem), (pointer: coarse) {
+  .finish-hint {
+    display: none;
+  }
+}
+@media (pointer: coarse) {
+  .finish-modal :is(.button, .icon-button, summary),
+  .composer-actions .button {
+    min-block-size: 44px;
+  }
+  .finish-header .icon-button {
+    min-inline-size: 44px;
+  }
+  .finish-note {
+    font-size: 16px;
+    line-height: 24px;
+  }
 }
 .modal-note {
   font-size: 12px;
@@ -3035,12 +3144,8 @@ body.selecting-lines * {
   margin-top: 3px;
 }
 
-.finish-modal {
-  max-height: calc(100vh - 32px);
-  overflow-y: auto;
-}
 .finish-threads {
-  margin: 10px 0 0;
+  margin: 0;
   border: 1px solid var(--border);
   border-radius: var(--radius);
   font-size: 13px;
@@ -3048,8 +3153,8 @@ body.selecting-lines * {
 .finish-threads > summary {
   display: flex;
   align-items: center;
-  gap: 6px;
-  padding: 6px 12px;
+  gap: var(--space-2);
+  padding: var(--space-2) var(--space-3);
   cursor: pointer;
   font-weight: 500;
   user-select: none;

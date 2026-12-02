@@ -133,62 +133,80 @@ export function FinishDialog() {
             if ((e.metaKey || e.ctrlKey) && e.key === "Enter") void finish();
           }}
         >
-          <div class="modal-title" id="finish-title">
-            {pending().length ? "Pending review" : "Finish review"}
+          <header class="finish-header">
+            <h2
+              id="finish-title"
+              tabindex="-1"
+              ref={(el) => queueMicrotask(() => el.isConnected && el.focus({ preventScroll: true }))}
+            >
+              {pending().length ? "Pending review" : "Finish review"}
+            </h2>
             <button class="icon-button" onClick={close} title="Close (Esc)" aria-label="Close">
               <XmarkIcon />
             </button>
+          </header>
+          <div class="finish-body">
+            <p class="muted finish-summary">
+              {threads().length === 0 ? "No conversations" : threads().length === 1 ? "1 conversation" : `${threads().length} conversations`}
+              {changes() === 0 ? "" : changes() === 1 ? ", 1 requested change" : `, ${changes()} requested changes`}.
+              <Show when={unanswered() > 0}> {unanswered() === 1 ? "1 is" : `${unanswered()} are`} still waiting for an answer.</Show>{" "}
+              {pending().length ? "The agent receives these comments and your note together." : "The agent gets your note and closes the server."}
+              <Show when={past() && review()}>{(r) => <> You are reading round {r().round.id}; this finishes the whole review, and the conversations are those of the latest round, {r().rounds.at(-1)!.id}.</>}</Show>
+            </p>
+            <Show when={pending().length > 0}>
+              <section class="pending-review-comments" aria-labelledby="pending-comments-title">
+                <h3 id="pending-comments-title">{pending().length} {pending().length === 1 ? "comment" : "comments"} to submit</h3>
+                <ul role="list" class="pending-review-list">
+                  <For each={pending()}>{(item) => (
+                    <li>
+                      <strong>{describeAnchor(item.anchor)}</strong>
+                      <Show when={edit()?.id === item.id && edit()} fallback={
+                        <>
+                          <p>{item.text}</p>
+                          <div class="pending-comment-actions">
+                            <button class="button" disabled={busy() || !!edit()} onClick={() => setEdit({ id: item.id, text: item.text })}>Edit</button>
+                            <button class="button" disabled={busy() || !!edit()} onClick={() => void savePending(item.id, null)}>Remove</button>
+                          </div>
+                        </>
+                      }>
+                        {(editing) => (
+                          <>
+                            <textarea class="finish-note" aria-label="Edit pending comment" value={editing().text} onInput={(e) => setEdit({ id: item.id, text: e.currentTarget.value })} />
+                            <div class="pending-comment-actions">
+                              <button class="button" disabled={busy()} onClick={() => setEdit(undefined)}>Cancel edit</button>
+                              <button class="button" disabled={busy() || !editing().text.trim()} onClick={() => void savePending(item.id, editing().text)}>Save</button>
+                            </div>
+                          </>
+                        )}
+                      </Show>
+                    </li>
+                  )}</For>
+                </ul>
+              </section>
+            </Show>
+            <div class="finish-note-field">
+              <label for="final-review-note">Final note <span class="muted">(optional)</span></label>
+              <textarea
+                id="final-review-note"
+                class="finish-note"
+                placeholder="What should the agent take away?"
+                value={draft()}
+                onInput={(e) => setDraft(e.currentTarget.value)}
+              />
+            </div>
+            <Show when={threads().length > 0}>
+              <details class="finish-threads">
+                <summary>
+                  <ChevronRightIcon class="chevron" />
+                  {threads().length === 1 ? "Read the conversation" : `Read all ${threads().length} conversations`}
+                </summary>
+                <ThreadsInFull threads={threads()} onShow={past() ? undefined : () => setOpen(false)} />
+              </details>
+            </Show>
+            <Show when={error()}>
+              <p class="error" role="alert">{error()}</p>
+            </Show>
           </div>
-          <p class="muted finish-summary">
-            {threads().length === 0 ? "No conversations" : threads().length === 1 ? "1 conversation" : `${threads().length} conversations`}
-            {changes() === 0 ? "" : changes() === 1 ? ", 1 requested change" : `, ${changes()} requested changes`}.
-            <Show when={unanswered() > 0}> {unanswered() === 1 ? "1 is" : `${unanswered()} are`} still waiting for an answer.</Show>{" "}
-            {pending().length ? "The agent receives these comments and your note together when you submit." : "The agent gets your note and closes the server."}
-            <Show when={past() && review()}>{(r) => <> You are reading round {r().round.id}; this finishes the whole review, and the conversations are those of the latest round, {r().rounds.at(-1)!.id}.</>}</Show>
-          </p>
-          <Show when={pending().length > 0}>
-            <ol class="pending-review-list" aria-label="Pending comments">
-              <For each={pending()}>{(item) => (
-                <li>
-                  <strong>{describeAnchor(item.anchor)}</strong>
-                  <Show when={edit()?.id === item.id && edit()} fallback={
-                    <>
-                      <p>{item.text}</p>
-                      <button class="button" disabled={busy() || !!edit()} onClick={() => setEdit({ id: item.id, text: item.text })}>Edit</button>{" "}
-                      <button class="button" disabled={busy() || !!edit()} onClick={() => void savePending(item.id, null)}>Remove</button>
-                    </>
-                  }>
-                    {(editing) => (
-                      <>
-                        <textarea aria-label="Edit pending comment" value={editing().text} onInput={(e) => setEdit({ id: item.id, text: e.currentTarget.value })} />
-                        <button class="button" disabled={busy()} onClick={() => setEdit(undefined)}>Cancel edit</button>{" "}
-                        <button class="button" disabled={busy() || !editing().text.trim()} onClick={() => void savePending(item.id, editing().text)}>Save</button>
-                      </>
-                    )}
-                  </Show>
-                </li>
-              )}</For>
-            </ol>
-          </Show>
-          <textarea
-            ref={(el) => setTimeout(() => el.focus())}
-            class="finish-note"
-            placeholder="Final review note (optional): your overall verdict, what must change before merging, what can wait…"
-            value={draft()}
-            onInput={(e) => setDraft(e.currentTarget.value)}
-          />
-          <Show when={threads().length > 0}>
-            <details class="finish-threads">
-              <summary>
-                <ChevronRightIcon class="chevron" />
-                {threads().length === 1 ? "Read the conversation" : `Read all ${threads().length} conversations`}
-              </summary>
-              <ThreadsInFull threads={threads()} onShow={past() ? undefined : () => setOpen(false)} />
-            </details>
-          </Show>
-          <Show when={error()}>
-            <p class="error" role="alert">{error()}</p>
-          </Show>
           <div class="finish-actions">
             <span class="muted finish-hint">
               <kbd>⌘/Ctrl</kbd> <kbd>Enter</kbd> to {pending().length ? "submit" : "finish"}
