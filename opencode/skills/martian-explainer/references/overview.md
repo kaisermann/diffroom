@@ -9,9 +9,9 @@ mex overview impact --review "$target" --round "$round" < impact.json
 
 ## Home
 
-Name what changed in a few words. Use up to four concepts with one short note each. Label arrows with verbs and show only relationships supported by the patch. A new return value can go on the return arrow; do not restate it in the node. Omit arrows between unrelated concepts. Use `other` for useful changes outside the diagram, such as a formatting change in the same file.
+Name what changed in a few words. Choose `nodes` for a simple concept map or `mermaid` when the shape of the diagram explains something important. Use one visual per report. Label arrows with verbs and show only relationships supported by the patch. Do not restate arrow labels in the nodes. Use `other` for useful changes outside the diagram, such as a formatting change in the same file.
 
-Changed concepts need a `file` from `diff.patch`. Use the new path for renamed files and the old path for deletions. The UI lists changed files that are not referenced in the map.
+For `nodes`, use up to four concepts with one short note each. Changed concepts need a `file` from `diff.patch`. Use the new path for renamed files and the old path for deletions. The UI lists changed files that are not referenced in the map.
 
 ```json
 {
@@ -23,6 +23,22 @@ Changed concepts need a `file` from `diff.patch`. Use the new path for renamed f
       { "name": "Orders API", "changed": true, "file": "src/api/orders.ts", "fromPrevious": "calls", "backToPrevious": "now returns yes/no" },
       { "name": "Orders table", "note": "The query only cancels pending orders.", "changed": false, "fromPrevious": "runs update" }
     ]
+  }
+}
+```
+
+For Mermaid, use a `flowchart` for branches or subsystem relationships, `sequenceDiagram` for the order of handoffs, `stateDiagram-v2` for lifecycle changes, `erDiagram` or `classDiagram` for data and type relationships, or `timeline` for changes ordered in time. Keep labels short enough for a phone. Put raw Mermaid text in `source`, without code fences, frontmatter, directives, links, or images. Give `description` a concise text equivalent for screen readers. Put the patch paths that support the diagram in `files`; Martian shows them as links next to the diagram.
+
+```json
+{
+  "patch": "<SHA-256 of diff.patch>",
+  "content": {
+    "title": "Cancelling an order",
+    "mermaid": {
+      "source": "sequenceDiagram\nparticipant Row as Order row\nparticipant API as Orders API\nRow->>API: Cancel after confirmation\nAPI-->>Row: Whether a pending row changed\nNote over Row: Warn if no row changed",
+      "description": "The order row calls the API after confirmation. The API reports whether it updated a pending row. The row warns if nothing changed.",
+      "files": ["src/ui/OrderRow.tsx", "src/api/orders.ts"]
+    }
   }
 }
 ```

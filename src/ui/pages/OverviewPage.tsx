@@ -1,9 +1,10 @@
 import { For, Show, createMemo } from "solid-js";
 import { A } from "@solidjs/router";
-import type { ChangeMap } from "../../core/overview.ts";
+import type { ChangeMap, MapNode } from "../../core/overview.ts";
 import type { DiffFile, RoundInfo } from "../../core/types.ts";
 import { fileAnchor } from "../components/Diff.tsx";
 import { buildTree, treeFiles } from "../components/FileTree.tsx";
+import { MermaidDiagram } from "../components/MermaidDiagram.tsx";
 import { useReview } from "../review.tsx";
 
 function useOverviewRound() {
@@ -39,7 +40,8 @@ export function HomePage() {
         const outside = createMemo(() => {
           const value = content();
           if (!value) return data().diff;
-          const covered = new Set([...value.nodes.map((node) => node.file), ...(value.other ?? []).map((other) => other.file)]);
+          const evidence = "mermaid" in value ? value.mermaid.files : value.nodes.map((node) => node.file);
+          const covered = new Set([...evidence, ...(value.other ?? []).map((other) => other.file)]);
           return data().diff.filter((file) => !covered.has(file.path));
         });
         return (
@@ -77,44 +79,18 @@ function ChangeDiagram(props: { map: ChangeMap; round: RoundInfo }) {
         <h2>What changed</h2>
         <span class="muted">Agent map · From the patch</span>
       </figcaption>
-      <div class="overview-map" style={{ "--nodes": props.map.nodes.length }}>
-        <For each={props.map.nodes}>
-          {(node, index) => (
-            <>
-              <Show when={index() > 0}>
-                <div class="overview-connections">
-                  <Show when={node.fromPrevious}>
-                    {(label) => (
-                      <p>
-                        <span class="overview-sr">{props.map.nodes[index() - 1].name} </span>{label()}
-                        <span class="overview-sr"> {node.name}</span>
-                        <span class="overview-arrow" aria-hidden="true">→</span>
-                      </p>
-                    )}
-                  </Show>
-                  <Show when={node.backToPrevious}>
-                    {(label) => (
-                      <p>
-                        <span class="overview-sr">{node.name} </span>{label()}
-                        <span class="overview-sr"> to {props.map.nodes[index() - 1].name}</span>
-                        <span class="overview-arrow" aria-hidden="true">←</span>
-                      </p>
-                    )}
-                  </Show>
-                </div>
-              </Show>
-              <div class="overview-node" classList={{ changed: node.changed }}>
-                <p class="overview-label">{node.changed ? "Changed" : "Context"}</p>
-                <h3>{node.name}</h3>
-                <Show when={node.note}><p>{node.note}</p></Show>
-                <Show when={node.file}>
-                  {(file) => <A href={changesLink(props.round, file())} title={file()}>{fileName(file())} patch</A>}
-                </Show>
-              </div>
-            </>
-          )}
-        </For>
-      </div>
+      {"mermaid" in props.map
+        ? (
+          <>
+            <MermaidDiagram source={props.map.mermaid.source} description={props.map.mermaid.description} />
+            <ul class="overview-evidence">
+              <For each={props.map.mermaid.files}>
+                {(file) => <li><A href={changesLink(props.round, file)}>{file} patch</A></li>}
+              </For>
+            </ul>
+          </>
+        )
+        : <ConceptMap nodes={props.map.nodes} round={props.round} />}
       <Show when={props.map.other?.length}>
         <div class="overview-other">
           <h3>Also changed</h3>
@@ -126,6 +102,49 @@ function ChangeDiagram(props: { map: ChangeMap; round: RoundInfo }) {
         </div>
       </Show>
     </figure>
+  );
+}
+
+function ConceptMap(props: { nodes: MapNode[]; round: RoundInfo }) {
+  return (
+    <div class="overview-map" style={{ "--nodes": props.nodes.length }}>
+      <For each={props.nodes}>
+        {(node, index) => (
+          <>
+            <Show when={index() > 0}>
+              <div class="overview-connections">
+                <Show when={node.fromPrevious}>
+                  {(label) => (
+                    <p>
+                      <span class="overview-sr">{props.nodes[index() - 1].name} </span>{label()}
+                      <span class="overview-sr"> {node.name}</span>
+                      <span class="overview-arrow" aria-hidden="true">→</span>
+                    </p>
+                  )}
+                </Show>
+                <Show when={node.backToPrevious}>
+                  {(label) => (
+                    <p>
+                      <span class="overview-sr">{node.name} </span>{label()}
+                      <span class="overview-sr"> to {props.nodes[index() - 1].name}</span>
+                      <span class="overview-arrow" aria-hidden="true">←</span>
+                    </p>
+                  )}
+                </Show>
+              </div>
+            </Show>
+            <div class="overview-node" classList={{ changed: node.changed }}>
+              <p class="overview-label">{node.changed ? "Changed" : "Context"}</p>
+              <h3>{node.name}</h3>
+              <Show when={node.note}><p>{node.note}</p></Show>
+              <Show when={node.file}>
+                {(file) => <A href={changesLink(props.round, file())} title={file()}>{fileName(file())} patch</A>}
+              </Show>
+            </div>
+          </>
+        )}
+      </For>
+    </div>
   );
 }
 
