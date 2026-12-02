@@ -108,6 +108,8 @@ Read the active workspace’s instructions to identify repositories, search tool
 
 Start with concrete contracts from the patch: symbols, API routes, events, config keys, or schema fields. Follow them through imports, consumers, and runtime configuration as applicable. Use docs and indexes to find leads, then check those leads against source. Record where you searched, the source and revision that support each relationship, and what verification actually ran. List relevant sources you could not check. An empty `relationships` list means none found in the sources searched.
 
+Use the [visual Impact guidance](visual-explanations.md#impact-show-the-result-of-the-search) to plan the story. The current Impact page renders plain text fields, so start each relationship with its short consumer outcome and keep evidence and verification in their own fields. If you also summarize in chat, show the grouped result and the biggest unknown in a compact comparison instead of copying each finding. Keep the full evidence in Impact.
+
 ```json
 {
   "patch": "<SHA-256 of diff.patch>",

@@ -24,11 +24,11 @@ Open the printed **Review UI** URL in OpenCode's browser and verify the page loa
 
 For a new round that prints a **Prompt file**, keep its **Publication source** as `$source` and its round number as `$round`. Then read that prompt, the round's `diff.patch`, and `previous.md` if present. Save each requested aspect in order with `mex aspect NN --review "$target" --round "$round" --source "$source"` via stdin. Correct validation errors, but if the source is stale, reread the round before writing a new result. Skip aspects for unchanged or diff-only rounds.
 
-When a diagram could explain a relationship, handoff, or state change more clearly than prose, read [Explain with diagrams](references/visual-explanations.md). The same guidance applies to answers in conversations.
+Read [Lead with what the reviewer can see](references/visual-explanations.md) before authoring explanations. Put the key behavior in a worked visual or short pseudocode; put the explanation and evidence next to it. Apply the same rule to substantive conversation answers.
 
 ## Map the change or trace impact when requested
 
-Read [the report formats and search steps](references/overview.md). For Home, also read [how to choose a map, diagram, or interactive example](references/visual-explanations.md). Save only the reports the user asks for. Open **Home** for the map or notebook, or **Impact** for the workspace search; both work without written Review aspects.
+Read [the visual authoring guide](references/visual-explanations.md) and [the report formats and search steps](references/overview.md). Lead Home with a worked example. Lead Impact with what changed for consumers and what remains unknown. Save only the requested reports; both work without written Review aspects.
 
 ## Handle browser comments
 

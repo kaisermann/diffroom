@@ -1,6 +1,8 @@
-# Choose a visual explanation
+# Lead with what the reviewer can see
 
-Start with a review question, one concrete case, and the evidence you have. Show what goes in and what comes out: a call and its return value, a record and its new state, or an event and the write it skips. Use short pseudocode or a diagram with those values when it makes the answer easier to see. Put component names beside the steps they explain; a row of component descriptions does not show what changes for the caller.
+The reviewer should see the main answer before reading the explanation. Lead with the smallest visual that carries it: a worked call with its return value, aligned before/after states, a branching path, or a compact comparison. Use short labels on the visual and put sources or caveats beside the claim they qualify. A paragraph inside each box still makes the reviewer read the answer.
+
+Before publishing, look at the first screen at phone width. Read only the title, labels, and example. Can you tell **what went in, what happened, and what differs** for the case shown? If the answer is buried in a caption, move it into the visual. If a graphic only renames the files or layers, cut it. One clear line is enough for a fact that has nothing to compare or trace.
 
 | What the reviewer needs to do | Use |
 |---|---|
@@ -9,6 +11,33 @@ Start with a review question, one concrete case, and the evidence you have. Show
 | Find out what changes when one input, starting state, or assumption varies. | An interactive example. Give the reader an ordinary case by default, then offer contrasting cases that reveal a real branch, limit, or consequence. |
 | Understand several distinct questions about one change. | A Home notebook (`sections`). Lead with the most useful concrete case; put the overview or internal ownership after it if those answer a separate question. Add another section only if it changes what the reader learns. |
 | Compare exact outcomes or the same scenario before and after the patch. | A small table or matched pair in Review. Keep inputs, labels, and capture point comparable. Use a chart only when a measured pattern or magnitude is the point; name the units and conditions. |
+
+## Worked rewrite: a layout binding
+
+**Weak:** `Layout declaration → Shared path engine → Native SDK binding`. The arrows name the handoffs, but you still can't predict what address or value a caller gets.
+
+**Show:** hold `routeId = r` and `stopId = s` fixed. Change the parent:
+
+```text
+team t  ── routes/r ───────── stops/s  → teams/t/routes/r/stops/s
+user u  ── shared_routes/r ── stops/s  → users/u/shared_routes/r/stops/s
+```
+
+If the next question is what comes back from the SDK, use a short call/result pair, such as `bound.matchDocument(foreignRef, "stop") → null`. Keep one real value visible in each branch, and link the existing test or source that supports the outcome. Add the layer names only where they help explain a difference.
+
+## Impact: show the result of the search
+
+Organize by **changed contract → consumer outcome → strength of evidence**. Group consumers with the same outcome. Give required changes and open checks their own visible labels. Keep paths, revisions, and the check performed with the finding; use expandable details where supported. A source sighting does not prove a downstream build passed.
+
+For example, five inspected imports for an additive SDK export can read as one comparison:
+
+| What the reviewer needs to know | What was found |
+|---|---|
+| Existing Admin imports | Three consumers still use the existing exports. |
+| Existing Client imports and query types | Two consumers use existing APIs. No new layout caller was found in the searched source. |
+| Still unknown | Downstream builds were not run; external consumers were not searched. |
+
+This view gives the search result and its limits in one screen. Keep the per-consumer evidence for inspection. Use a dependency diagram only when the edges show a meaningful path, such as where a changed type crosses packages or where a migration stops.
 
 ## Diagrams
 
