@@ -15,9 +15,11 @@ export type MapNode = {
 /** The agent's short map of the round, without the longer review explanation. */
 export type ChangeMap = {
   title: string;
-  nodes: MapNode[];
   other?: { note: string; file: string }[];
-};
+} & (
+  | { nodes: MapNode[] }
+  | { mermaid: { source: string; description: string; files: string[] } }
+);
 
 /** An opt-in report of what the agent inspected beyond the patch. */
 export type ImpactReport = {
@@ -44,12 +46,33 @@ const isObject = (value: unknown): value is Record<string, unknown> =>
 const isText = (value: unknown): value is string => typeof value === "string" && value.trim().length > 0;
 const isTextList = (value: unknown): value is string[] => Array.isArray(value) && value.every(isText);
 
+/** Mermaid source for one supported diagram, without layout or security directives. */
+function isMermaidSource(source: unknown): source is string {
+  return isText(source) &&
+    source.length <= 8_000 &&
+    /^(?:flowchart|graph|sequenceDiagram|stateDiagram(?:-v2)?|erDiagram|classDiagram|timeline)\b/.test(source.trimStart()) &&
+    !/%%\s*\{|@\s*\{|^\s*---\s*$/m.test(source);
+}
+
 function isChangeMap(value: unknown, files: Set<string>): value is ChangeMap {
   const isFile = (file: unknown) => isText(file) && files.has(file);
   if (!isObject(value) || !isText(value.title)) return false;
-  const { nodes, other } = value;
+  const { nodes, mermaid, other } = value;
+  if (other !== undefined && !(
+    Array.isArray(other) && other.every((item) => isObject(item) && isText(item.note) && isFile(item.file))
+  )) return false;
+  if (mermaid !== undefined) {
+    return nodes === undefined &&
+      isObject(mermaid) &&
+      isMermaidSource(mermaid.source) &&
+      isText(mermaid.description) &&
+      isTextList(mermaid.files) &&
+      mermaid.files.length > 0 &&
+      new Set(mermaid.files).size === mermaid.files.length &&
+      mermaid.files.every(isFile);
+  }
   if (!Array.isArray(nodes) || nodes.length === 0 || nodes.length > 4) return false;
-  const validNodes = nodes.every((node, index) =>
+  return nodes.every((node, index) =>
     isObject(node) &&
     isText(node.name) &&
     typeof node.changed === "boolean" &&
@@ -59,9 +82,6 @@ function isChangeMap(value: unknown, files: Set<string>): value is ChangeMap {
     (node.fromPrevious === undefined || (index > 0 && isText(node.fromPrevious))) &&
     (node.backToPrevious === undefined || (index > 0 && isText(node.backToPrevious))),
   );
-  return validNodes && (other === undefined || (
-    Array.isArray(other) && other.every((item) => isObject(item) && isText(item.note) && isFile(item.file))
-  ));
 }
 
 function isImpactReport(value: unknown): value is ImpactReport {

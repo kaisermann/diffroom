@@ -551,6 +551,21 @@ code {
 .overview-map:has(> :only-child) {
   grid-template-columns: minmax(0, 1fr);
 }
+.overview-diagram {
+  display: block;
+  inline-size: fit-content;
+  max-inline-size: 100%;
+  margin-inline: auto;
+  padding: 8px;
+  border-radius: var(--radius);
+  background: white;
+}
+.overview-diagram-source pre {
+  overflow: auto;
+}
+.overview-panel .overview-evidence {
+  margin-block-start: 12px;
+}
 .overview-node {
   display: grid;
   align-content: start;
