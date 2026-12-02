@@ -1,6 +1,6 @@
-import { For, Show, createMemo } from "solid-js";
+import { For, Show, createMemo, createSignal, createUniqueId } from "solid-js";
 import { A } from "@solidjs/router";
-import type { ChangeMap, MapNode } from "../../core/overview.ts";
+import type { ChangeMap, MapNode, NotebookSection } from "../../core/overview.ts";
 import type { DiffFile, RoundInfo } from "../../core/types.ts";
 import { fileAnchor } from "../components/Diff.tsx";
 import { buildTree, treeFiles } from "../components/FileTree.tsx";
@@ -26,7 +26,7 @@ function changesLink(round: RoundInfo, file?: string) {
 const fileName = (file: string) => file.split("/").at(-1);
 const fileCount = (n: number) => `${n} ${n === 1 ? "file" : "files"}`;
 
-/** An orientation map, or an inventory of the patch when there is no map. */
+/** The round's map or notebook, with a file inventory when neither is available. */
 export function HomePage() {
   const round = useOverviewRound();
   return (
@@ -37,21 +37,35 @@ export function HomePage() {
           const value = map();
           return value.status === "ready" ? value.content : undefined;
         };
+        const notebook = () => {
+          const value = content();
+          return value && "sections" in value ? value : undefined;
+        };
         const outside = createMemo(() => {
           const value = content();
           if (!value) return data().diff;
-          const evidence = "mermaid" in value ? value.mermaid.files : value.nodes.map((node) => node.file);
-          const covered = new Set([...evidence, ...(value.other ?? []).map((other) => other.file)]);
+          const covered = new Set([...mapFiles(value), ...(value.other ?? []).map((other) => other.file)]);
           return data().diff.filter((file) => !covered.has(file.path));
         });
         return (
-          <div class="overview-page">
+          <div class="overview-page" classList={{ "notebook-page": !!notebook() }}>
             <header class="overview-header">
+              <Show when={notebook()}>
+                <p class="overview-label">Review notebook</p>
+              </Show>
               <h1>{content()?.title ?? data().subject}</h1>
+              <Show when={notebook()?.intro}>{(intro) => <p class="notebook-intro">{intro()}</p>}</Show>
               <A href={changesLink(data().round)}>View {fileCount(data().diff.length)} in Changes</A>
+              <Show when={notebook()?.sections.some((section) => section.kind === "pending")}>
+                <p class="notebook-draft muted">Draft · Sections will appear here as they’re ready.</p>
+              </Show>
             </header>
             <Show when={content()}>
-              {(value) => <ChangeDiagram map={value()} round={data().round} />}
+              {(value) => (
+                <Show when={data().round.id} keyed>
+                  {(_id) => <MapContent map={value()} round={data().round} />}
+                </Show>
+              )}
             </Show>
             <Show when={map().status === "stale"}>
               <p class="muted">The saved map describes an earlier patch.</p>
@@ -72,36 +86,122 @@ export function HomePage() {
   );
 }
 
-function ChangeDiagram(props: { map: ChangeMap; round: RoundInfo }) {
+function mapFiles(map: ChangeMap) {
+  if ("sections" in map) {
+    return map.sections.flatMap((section) => {
+      if (section.kind === "diagram") return section.mermaid.files;
+      if (section.kind === "example") return section.cases.flatMap((choice) => choice.files);
+      return [];
+    });
+  }
+  if ("mermaid" in map) return map.mermaid.files;
+  return map.nodes.map((node) => node.file);
+}
+
+function EvidenceLinks(props: { files: string[]; round: RoundInfo }) {
   return (
-    <figure class="overview-panel">
-      <figcaption class="overview-heading">
-        <h2>What changed</h2>
-        <span class="muted">Agent map · From the patch</span>
-      </figcaption>
-      {"mermaid" in props.map
-        ? (
-          <>
-            <MermaidDiagram source={props.map.mermaid.source} description={props.map.mermaid.description} />
-            <ul class="overview-evidence">
-              <For each={props.map.mermaid.files}>
-                {(file) => <li><A href={changesLink(props.round, file)}>{file} patch</A></li>}
-              </For>
-            </ul>
-          </>
-        )
-        : <ConceptMap nodes={props.map.nodes} round={props.round} />}
+    <ul class="overview-evidence" aria-label="Patch evidence">
+      <For each={props.files}>
+        {(file) => <li><A href={changesLink(props.round, file)}>{file} patch</A></li>}
+      </For>
+    </ul>
+  );
+}
+
+function MapContent(props: { map: ChangeMap; round: RoundInfo }) {
+  return (
+    <>
+      {"sections" in props.map ? (
+        <For each={props.map.sections}>
+          {(section, index) => {
+            const heading = createUniqueId();
+            return (
+              <section class="notebook-entry" aria-labelledby={heading}>
+                <header class="notebook-entry-heading">
+                  <span class="notebook-number" aria-hidden="true">{String(index() + 1).padStart(2, "0")}</span>
+                  <div>
+                    <h2 id={heading}>{section.title}</h2>
+                    <Show when={section.note}><p class="muted">{section.note}</p></Show>
+                  </div>
+                </header>
+                {section.kind === "diagram" && (
+                  <div class="overview-panel">
+                    <MermaidDiagram source={section.mermaid.source} description={section.mermaid.description} />
+                    <details class="notebook-description">
+                      <summary>Read diagram as text</summary>
+                      <p>{section.mermaid.description}</p>
+                    </details>
+                    <EvidenceLinks files={section.mermaid.files} round={props.round} />
+                  </div>
+                )}
+                {section.kind === "example" && <NotebookExample example={section} round={props.round} />}
+                {section.kind === "pending" && <p class="overview-panel notebook-placeholder muted">Being written</p>}
+              </section>
+            );
+          }}
+        </For>
+      ) : (
+        <figure class="overview-panel">
+          <figcaption class="overview-heading">
+            <h2>What changed</h2>
+            <span class="muted">Agent map · From the patch</span>
+          </figcaption>
+          {"mermaid" in props.map ? (
+            <>
+              <MermaidDiagram source={props.map.mermaid.source} description={props.map.mermaid.description} />
+              <EvidenceLinks files={props.map.mermaid.files} round={props.round} />
+            </>
+          ) : <ConceptMap nodes={props.map.nodes} round={props.round} />}
+        </figure>
+      )}
       <Show when={props.map.other?.length}>
-        <div class="overview-other">
-          <h3>Also changed</h3>
+        <section class="overview-panel">
+          <h2>Also changed</h2>
           <ul>
             <For each={props.map.other}>
               {(change) => <li><A href={changesLink(props.round, change.file)}>{change.note}</A></li>}
             </For>
           </ul>
-        </div>
+        </section>
       </Show>
-    </figure>
+    </>
+  );
+}
+
+function NotebookExample(props: { example: Extract<NotebookSection, { kind: "example" }>; round: RoundInfo }) {
+  const name = createUniqueId();
+  const [selected, setSelected] = createSignal<string>();
+  const choice = () => props.example.cases.find((item) => item.label === selected()) ?? props.example.cases[0];
+  return (
+    <div class="overview-panel notebook-example">
+      <div class="notebook-example-layout">
+        <fieldset class="notebook-choices">
+          <legend>{props.example.prompt}</legend>
+          <div class="notebook-options">
+            <For each={props.example.cases}>
+              {(item) => (
+                <label>
+                  <input type="radio" name={name} checked={choice() === item} onChange={() => setSelected(item.label)} />
+                  <span>{item.label}</span>
+                </label>
+              )}
+            </For>
+          </div>
+        </fieldset>
+        <div class="notebook-result">
+          <p class="overview-label">Illustrated result</p>
+          <div role="status"><h3>{choice().result}</h3></div>
+          <Show when={choice()} keyed>
+            {(item) => (
+              <ol class="notebook-trace">
+                <For each={item.steps}>{(step) => <li>{step}</li>}</For>
+              </ol>
+            )}
+          </Show>
+          <EvidenceLinks files={choice().files} round={props.round} />
+        </div>
+      </div>
+    </div>
   );
 }
 

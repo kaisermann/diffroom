@@ -1,4 +1,4 @@
-import { For, Show, createEffect, type JSX } from "solid-js";
+import { For, Show, createEffect, createMemo, createSignal, on, type JSX } from "solid-js";
 import { A, useLocation, useNavigate, useSearchParams } from "@solidjs/router";
 import { ReviewProvider, useReview } from "./review.tsx";
 import { CommentsProvider, useComments } from "./comments.tsx";
@@ -33,21 +33,43 @@ function Layout(props: { children?: JSX.Element }) {
   const progress = useProgress();
   const location = useLocation();
   const [params] = useSearchParams<{ diff?: string }>();
+  const [unreadHome, setUnreadHome] = createSignal(false);
+  const homeUpdate = createMemo(() => {
+    const data = review();
+    if (!data) return;
+    const map = data.overview.map;
+    if (map.status !== "ready") return { round: data.round.id, content: "" };
+    const { content } = map;
+    const published = "sections" in content ? content.sections.filter((section) => section.kind !== "pending") : content;
+    return { round: data.round.id, content: JSON.stringify(published) };
+  });
+  createEffect(on([homeUpdate, () => location.pathname], ([current, page], previous) => {
+    const last = previous?.[0];
+    if (page === "/home" || last?.round !== current?.round || !current?.content || current.content === "[]") {
+      setUnreadHome(false);
+    } else if (current.content !== last?.content) {
+      setUnreadHome(true);
+    }
+  }));
   const fullFileCount = () => {
     const r = review();
     return r?.round.kind === "incremental" ? r.fullDiff?.length : r?.diff.length;
   };
-  // The tab tells how far the review is, so it can be left in the background while it is written.
+  // The browser tab can signal new Home content or review progress while it is in the background.
   createEffect(() => {
     const p = progress();
-    document.title = p ? `[${p.done}/${p.total}${p.stopped ? " stopped" : ""}] ${TITLE}` : TITLE;
+    const progressTitle = p ? `[${p.done}/${p.total}${p.stopped ? " stopped" : ""}] ${TITLE}` : TITLE;
+    document.title = unreadHome() ? `New in Home · ${progressTitle}` : progressTitle;
   });
   return (
     <>
       <div class="masthead" classList={{ finished: comments.state()?.finished }}>
         <header class="topbar">
           <nav class="topbar-nav">
-            <A href={review.link("/home")} activeClass="active">Home</A>
+            <A href={review.link("/home")} activeClass="active" classList={{ "home-updated": unreadHome() }}>
+              Home
+              <Show when={unreadHome()}><span class="home-new" aria-hidden="true">New</span></Show>
+            </A>
             {/* A diff-only round has no review to read: the tab stays in its place, so the bar does not jump, but leads nowhere. */}
             <Show
               when={!review()?.round.diffOnly}
@@ -123,6 +145,7 @@ function Layout(props: { children?: JSX.Element }) {
             </Show>
           </div>
         </header>
+        <span class="overview-sr" role="status">{unreadHome() ? "New content in Home." : ""}</span>
         <Show when={comments.state()?.finished}>
           <div class="banner finished">
             <CircleCheckFillIcon class="finished-icon" />

@@ -28,7 +28,7 @@ When a diagram could explain a relationship, handoff, or state change more clear
 
 ## Map the change or trace impact when requested
 
-Read [the report formats and search steps](references/overview.md). Save only the reports the user asks for. Open **Home** for the map or **Impact** for the workspace search; both work without written Review aspects.
+Read [the report formats and search steps](references/overview.md). For Home, also read [how to choose a map, diagram, or interactive example](references/visual-explanations.md). Save only the reports the user asks for. Open **Home** for the map or notebook, or **Impact** for the workspace search; both work without written Review aspects.
 
 ## Handle browser comments
 
