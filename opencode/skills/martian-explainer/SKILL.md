@@ -7,7 +7,7 @@ description: Open a GitHub pull request or local Git diff in Martian Explainer's
 
 Use the installed `mex` on PATH. If `MEX_BIN` is set, use that executable throughout the review. If neither is available, follow the fork's [local installation instructions](https://github.com/kaisermann/martian-explainer#local-installation).
 
-For a GitHub PR URL, run `mex pr '<url>' --no-open` from any directory. Add `--explain` only when the user asks for written explanations. For a local diff, run `mex start` in its checkout:
+For a GitHub PR URL, run `mex pr '<url>' --no-open` from any directory. If given only a PR number, resolve its URL with `gh pr view <number> --json url --jq .url` from the target checkout. Add `--explain` only when the user asks for written explanations. For a local diff, run `mex start` in its checkout:
 
 | Target | `--base` | `--head` |
 |---|---|---|
