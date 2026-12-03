@@ -1,18 +1,8 @@
-# Builds the plugin and publishes it, ready to run, to the `plugin` branch.
-# The Claude Code marketplace is not on that branch: .claude-plugin/marketplace.json
-# lives on main and its entries (diffroom, and the alpha diffroom-breadcrumbs, which a
-# project enables on its own) point at the `plugin` branch:
-# /plugin marketplace add kaisermann/diffroom
-# For Codex the `plugin` branch is still the marketplace too: it carries
-# .codex-plugin/plugin.json and .agents/plugins/marketplace.json:
-# codex plugin marketplace add kaisermann/diffroom --ref plugin
-# The branch holds a single force-pushed commit: the built UI and CLI. The CLI
-# has its dependencies bundled in, so users need only Node.
-name: Build plugin
+# Publishes a built marketplace as a Git tag. Claude's marketplace on main
+# points to that tag; Codex installs directly from the tagged tree.
+name: Publish plugin
 
 on:
-  push:
-    branches: [main]
   workflow_dispatch:
 
 permissions:
@@ -20,10 +10,11 @@ permissions:
 
 concurrency:
   group: plugin
-  cancel-in-progress: true
+  cancel-in-progress: false
 
 jobs:
   build:
+    if: github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -40,17 +31,19 @@ jobs:
         run: |
           out="$RUNNER_TEMP/plugin"
           mkdir -p "$out"
-          cp -R .claude-plugin .codex-plugin .agents bin skills codex dist plugins package.json README.md LICENSE "$out/"
-          # The Claude Code marketplace is served from main, not from this branch.
+          cp -R .claude-plugin .codex-plugin .agents bin skills codex dist docs plugins package.json README.md LICENSE "$out/"
+          mkdir -p "$out/src/ui"
+          cp src/ui/logo.svg "$out/src/ui/"
+          # Claude Code reads the marketplace from main.
           rm "$out/.claude-plugin/marketplace.json"
           # Installed copies are refreshed only when the version changes, so every build gets its own.
-          node -e '
-            for (const f of process.argv.slice(1)) {
+          node - "$out/.claude-plugin/plugin.json" "$out/.codex-plugin/plugin.json" "$out/plugins/breadcrumbs/.claude-plugin/plugin.json" <<'JS'
+            for (const f of process.argv.slice(2)) {
               const p = JSON.parse(require("fs").readFileSync(f, "utf8"));
               p.version = `${p.version}-${process.env.GITHUB_SHA.slice(0, 7)}`;
               require("fs").writeFileSync(f, JSON.stringify(p, null, 2) + "\n");
             }
-          ' "$out/.claude-plugin/plugin.json" "$out/.codex-plugin/plugin.json" "$out/plugins/breadcrumbs/.claude-plugin/plugin.json"
+          JS
       # The marketplace on main and the two plugins as they are about to be
       # published. --strict fails on warnings too.
       - name: Validate the manifests
@@ -59,13 +52,15 @@ jobs:
           claude plugin validate .claude-plugin/marketplace.json --strict
           claude plugin validate "$RUNNER_TEMP/plugin" --strict
           claude plugin validate "$RUNNER_TEMP/plugin/plugins/breadcrumbs" --strict
-      - name: Push to the plugin branch
+      - name: Publish the versioned plugin tag
         env:
           TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
+          tag="plugin-v$(node -p 'require("./package.json").version')"
           cd "$RUNNER_TEMP/plugin"
-          git init -q -b plugin
+          git init -q
           git add -A
           git -c user.name="github-actions[bot]" -c user.email="41898282+github-actions[bot]@users.noreply.github.com" \
             commit -q -m "Build of ${GITHUB_SHA::7} from ${GITHUB_REF_NAME}"
-          git push -f "https://x-access-token:${TOKEN}@github.com/${GITHUB_REPOSITORY}.git" plugin
+          git tag "$tag"
+          git push "https://x-access-token:${TOKEN}@github.com/${GITHUB_REPOSITORY}.git" "refs/tags/$tag"
