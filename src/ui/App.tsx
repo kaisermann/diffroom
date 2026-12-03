@@ -42,11 +42,22 @@ function Layout(props: { children?: JSX.Element }) {
   createEffect(() => {
     const p = progress();
     const pr = pullRequest();
-    const title = pr ? `${pr.label} · ${TITLE}` : TITLE;
+    const title = pr ? `${pr.title} #${pr.number} · ${pr.repository} · ${TITLE}` : TITLE;
     document.title = p ? `[${p.done}/${p.total}${p.stopped ? " stopped" : ""}] ${title}` : title;
   });
   return (
     <>
+      <Show when={pullRequest()}>
+        {(pr) => (
+          <header class="pull-request-identity">
+            <a class="pull-request-repository" href={pr().repositoryUrl} target="_blank" rel="noreferrer">{pr().repository}</a>
+            <h1>
+              {pr().title}{" "}
+              <a class="pull-request-number" href={pr().url} target="_blank" rel="noreferrer">#{pr().number}</a>
+            </h1>
+          </header>
+        )}
+      </Show>
       <div class="masthead" classList={{ finished: comments.state()?.finished }}>
         <header class="topbar">
           <nav class="topbar-nav">
@@ -136,14 +147,6 @@ function Layout(props: { children?: JSX.Element }) {
           </div>
         </Show>
       </div>
-      <Show when={pullRequest()}>
-        {(pr) => (
-          <div class="pull-request-identity">
-            <a href={pr().url} target="_blank" rel="noreferrer">{pr().label}</a>
-            <span>{pr().title}</span>
-          </div>
-        )}
-      </Show>
       <Show when={!review.isLatest() && review()}>
         {(r) => (
           <div class="banner">
@@ -203,9 +206,13 @@ function pullRequestIdentity(subject?: string) {
   if (!parts) return undefined;
   const [, owner, repo, number, title] = parts;
   if (repo === "." || repo === "..") return undefined;
+  const repository = `${owner}/${repo}`;
+  const repositoryUrl = `https://github.com/${repository}`;
   return {
-    label: `${owner}/${repo} #${number}`,
-    url: `https://github.com/${owner}/${repo}/pull/${number}`,
+    repository,
+    repositoryUrl,
+    number,
+    url: `${repositoryUrl}/pull/${number}`,
     title,
   };
 }

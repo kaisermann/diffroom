@@ -9,7 +9,6 @@ import { codeSelection, Diff, fileAnchor, settleChunksIn, type DiffMode } from "
 import { settleSlides } from "../slide.ts";
 import { FileTree, buildTree, treeFiles } from "../components/FileTree.tsx";
 import { useSelectionPopover } from "../components/TextComments.tsx";
-import { openFinishDialog } from "../components/FinishDialog.tsx";
 import { focusRequest } from "../threadFocus.ts";
 import { fileRole, fileRoles, type FileRole } from "../fileRole.ts";
 import type { DiffFile, DiffStatus } from "../../core/types.ts";
@@ -203,7 +202,6 @@ export function CodePage() {
   const [position, setPosition] = createSignal({ index: 0, total: 0 });
   const [help, setHelp] = createSignal(false);
   const [toast, setToast] = createSignal<string>();
-  const [celebrate, setCelebrate] = createSignal(false);
 
   // Scroll spy: the file the reader is in, and how many changes are behind them.
   let frame = 0;
@@ -240,7 +238,6 @@ export function CodePage() {
 
   /** Marks files as viewed (collapsing them) or not (opening them). */
   const markViewed = (list: DiffFile[], value: boolean, source: "file" | "bulk" = "bulk") => {
-    const wasAll = viewedCount() === allFiles().length;
     const [file] = list;
     const hunk = source === "file" && file.hunks.length === 1 ? file.hunks[0] : undefined;
     if (value && hunk?.lines.some((line) => line.kind !== "context")) {
@@ -250,7 +247,6 @@ export function CodePage() {
       void viewed.set(list, value);
     }
     for (const f of list) setOpen(f, !value);
-    if (value && !wasAll && viewedCount() === allFiles().length) setCelebrate(true);
   };
 
   /** Toggles Viewed in place; the `v` shortcut also advances to the next file. */
@@ -385,10 +381,8 @@ export function CodePage() {
     const onKey = (e: KeyboardEvent) => {
       if (e.metaKey || e.ctrlKey || e.altKey) return;
       if (e.key === "Escape") {
-        if (help() || celebrate()) {
-          setHelp(false);
-          setCelebrate(false);
-        } else nav.clearFocus();
+        if (help()) setHelp(false);
+        else nav.clearFocus();
         return;
       }
       const target = e.target as HTMLElement;
@@ -396,7 +390,7 @@ export function CodePage() {
       const field = target.closest<HTMLElement>("input, textarea, select, [contenteditable]");
       if (field && !(field instanceof HTMLInputElement && field.type === "checkbox")) return;
       const action = keys[e.key];
-      if (!action || celebrate() || (help() && e.key !== "?")) return;
+      if (!action || (help() && e.key !== "?")) return;
       e.preventDefault();
       settleSlides();
       showNavMarks();
@@ -694,18 +688,6 @@ export function CodePage() {
           <Show when={help()}>
             <ShortcutHelp onClose={() => setHelp(false)} />
           </Show>
-          <Show when={celebrate()}>
-            <Celebration
-              files={allFiles().length}
-              threads={(comments.state()?.threads ?? []).length}
-              canFinish={!comments.state()?.finished}
-              onFinish={() => {
-                setCelebrate(false);
-                openFinishDialog();
-              }}
-              onClose={() => setCelebrate(false)}
-            />
-          </Show>
         </div>
       )}
     </Show>
@@ -752,41 +734,6 @@ function ShortcutHelp(props: { onClose: () => void }) {
           </tbody>
         </table>
         <p class="muted modal-note">The current change is highlighted on the left edge; j from the last change of a file goes into the next file. A collapsed file with changes is a stop on the way: x opens it.</p>
-      </div>
-    </div>
-  );
-}
-
-/** Shown once the last file gets marked as viewed. */
-function Celebration(props: { files: number; threads: number; canFinish: boolean; onFinish: () => void; onClose: () => void }) {
-  const pieces = Array.from({ length: 40 }, (_, i) => ({
-    left: `${(i * 37) % 100}%`,
-    delay: `${(i % 10) * 60}ms`,
-    hue: (i * 47) % 360,
-    drift: `${((i * 53) % 120) - 60}px`,
-  }));
-  return (
-    <div class="celebration" role="status">
-      <div class="confetti" aria-hidden="true">
-        <For each={pieces}>
-          {(p) => <i style={{ left: p.left, "animation-delay": p.delay, background: `hsl(${p.hue} 80% 55%)`, "--drift": p.drift }} />}
-        </For>
-      </div>
-      <div class="celebration-card">
-        <div class="celebration-title">All {props.files} files viewed</div>
-        <div class="muted">
-          {props.threads === 0 ? "No comments left." : props.threads === 1 ? "1 comment thread." : `${props.threads} comment threads.`}
-        </div>
-        <div class="celebration-actions">
-          <button class="button" onClick={props.onClose}>
-            Keep reading
-          </button>
-          <Show when={props.canFinish}>
-            <button class="button primary" onClick={props.onFinish}>
-              Finish review
-            </button>
-          </Show>
-        </div>
       </div>
     </div>
   );

@@ -46,7 +46,8 @@
   --del-bg: oklch(0.955 0.021 13.9); /* red 3 */
   --del-num-bg: oklch(0.922 0.04 16); /* red 4 */
   --del-bar: oklch(0.626 0.193 23); /* red 9 */
-  --hunk-bg: oklch(0.982 0 0);
+  --hunk-bg: #ddf4ff;
+  --expand-gutter-bg: #b6e3ff;
   /* The highlighting theme's foreground (THEMES in core/highlight.ts): code in it comes without a span. */
   --code-fg: oklch(0.254 0.011 254); /* #1f2328 */
 
@@ -100,6 +101,7 @@
   --space-6: 24px;
   --space-8: 32px;
   --control-h: 28px;
+  --diff-number-width: 50px;
   --ease-out: cubic-bezier(0.23, 1, 0.32, 1);
 
   --sans: "Geist", -apple-system, BlinkMacSystemFont, "Segoe UI", Helvetica, Arial, sans-serif;
@@ -125,7 +127,8 @@
   --del-bg: oklch(0.262 0.03 17.2);
   --del-num-bg: oklch(0.296 0.048 18.4);
   --del-bar: oklch(0.626 0.193 23); /* red 9 */
-  --hunk-bg: oklch(0.252 0 0);
+  --hunk-bg: #111d2f;
+  --expand-gutter-bg: #0c2d6b;
   --code-fg: oklch(0.943 0.011 243.7); /* #e6edf3 */
 
   --success: oklch(0.78 0.142 148.5); /* grass 11 */
@@ -346,23 +349,26 @@ code {
 }
 
 .pull-request-identity {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: baseline;
-  gap: var(--space-1) var(--space-3);
-  padding: var(--space-2) var(--space-6);
-  border-bottom: 1px solid var(--border);
-  font-size: 13px;
+  padding: var(--space-6) var(--space-6) var(--space-3);
   overflow-wrap: anywhere;
 }
-.pull-request-identity a {
+.pull-request-repository,
+.pull-request-number {
   color: var(--fg-muted);
-  font-variant-numeric: tabular-nums;
 }
-.pull-request-identity span {
-  flex: 1 1 16rem;
-  min-width: 0;
-  font-weight: 500;
+.pull-request-repository {
+  font-size: 13px;
+}
+.pull-request-identity h1 {
+  margin: var(--space-2) 0 0;
+  font-size: 24px;
+  line-height: 32px;
+  font-weight: 600;
+}
+.pull-request-number {
+  white-space: nowrap;
+  font-weight: 400;
+  font-variant-numeric: tabular-nums;
 }
 
 .banner {
@@ -2040,7 +2046,7 @@ kbd + kbd {
   box-shadow: 0 0 0 1px var(--focus);
 }
 
-/* Toast, shortcut help, celebration */
+/* Toast and shortcut help */
 
 .toast {
   position: fixed;
@@ -2056,13 +2062,6 @@ kbd + kbd {
   box-shadow: inset 0 0 0 1px oklch(1 0 0 / 0.08), 0 4px 12px oklch(0 0 0 / calc(0.2 * var(--shadow-depth)));
   z-index: 20;
 }
-@keyframes toast-in {
-  from {
-    opacity: 0;
-    transform: translate(-50%, 6px);
-  }
-}
-
 .modal-backdrop {
   position: fixed;
   inset: 0;
@@ -2251,64 +2250,6 @@ kbd + kbd {
   margin: 10px 0 0;
 }
 
-.celebration {
-  position: fixed;
-  inset: 0;
-  pointer-events: none;
-  z-index: 25;
-}
-.confetti i {
-  position: absolute;
-  top: -12px;
-  width: 8px;
-  height: 14px;
-  border-radius: 2px;
-  opacity: 0;
-  animation: confetti-fall 1.8s ease-in forwards;
-}
-@keyframes confetti-fall {
-  0% {
-    opacity: 1;
-    transform: translate(0, 0) rotate(0);
-  }
-  100% {
-    opacity: 0;
-    transform: translate(var(--drift), 90vh) rotate(540deg);
-  }
-}
-.celebration-card {
-  position: absolute;
-  left: 50%;
-  bottom: 32px;
-  transform: translateX(-50%);
-  pointer-events: auto;
-  background: var(--bg);
-  border-radius: var(--radius-lg);
-  box-shadow: var(--shadow-modal);
-  padding: 14px 20px;
-  text-align: center;
-  animation: toast-in 0.25s ease-out;
-}
-@media (prefers-reduced-motion: reduce) {
-  .confetti {
-    display: none;
-  }
-  .celebration-card {
-    animation: none;
-  }
-}
-.celebration-title {
-  font-weight: 600;
-  font-size: 16px;
-  letter-spacing: -0.32px;
-}
-.celebration-actions {
-  display: flex;
-  justify-content: center;
-  gap: 8px;
-  margin-top: 10px;
-}
-
 /* Diff */
 
 /* The box clips the rows to its rounded corners (clip, not hidden: its header stays sticky). */
@@ -2435,7 +2376,7 @@ kbd + kbd {
   vertical-align: top;
 }
 .diff-table .col-num {
-  width: 50px;
+  width: var(--diff-number-width);
 }
 .diff-table .col-marker {
   width: 20px;
@@ -2488,7 +2429,7 @@ kbd + kbd {
   align-items: center;
   gap: var(--space-2);
   transition: background-color 150ms ease, color 150ms ease;
-  padding: var(--space-1) var(--space-3);
+  padding: 0 var(--space-3) 0 0;
   border: 0;
   background: transparent;
   color: var(--fg-muted);
@@ -2497,8 +2438,19 @@ kbd + kbd {
   text-align: start;
   cursor: pointer;
 }
-.expand .icon {
+.expand-gutter {
+  display: grid;
+  place-items: center;
+  align-self: stretch;
   flex: none;
+  width: var(--diff-number-width);
+  background: var(--expand-gutter-bg);
+}
+.unified .expand:only-of-type .expand-gutter {
+  width: calc(2 * var(--diff-number-width));
+}
+.expand > .hunk-text {
+  padding-block: var(--space-1);
 }
 .expand + .expand {
   border-inline-start: 1px solid var(--border);
@@ -2507,7 +2459,7 @@ kbd + kbd {
   outline-offset: -2px;
 }
 .expand:hover {
-  background: var(--counter-bg);
+  background: var(--expand-gutter-bg);
   color: var(--fg);
 }
 

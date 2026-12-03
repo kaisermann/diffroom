@@ -70,7 +70,6 @@ test("a file with every hunk viewed counts as viewed", async ({ page, diffroom }
   await expect(page.getByText("1 / 2 viewed").first()).toBeVisible();
   await expect(page.locator(".tree-file.viewed")).toHaveCount(1);
   await expect(file(page)).toHaveClass(/\bcollapsed\b/);
-  await expect(page.locator(".celebration")).toHaveCount(0);
 
   // Not viewed after all: the file opens with nothing marked in it, so "Viewed" stays off.
   await saved(page, () => fileViewed(page).uncheck());
@@ -99,7 +98,7 @@ test("a multi-hunk file keeps separate controls and collapses after its last hun
   await expect(fileViewed(page)).toBeChecked();
   await expect(file(page)).toHaveClass(/\bcollapsed\b/);
   await expect(page.getByText("2 / 2 viewed").first()).toBeVisible();
-  await expect(page.locator(".celebration")).toHaveCount(0);
+  await expect(page.getByText("Every file is viewed.")).toBeVisible();
 });
 
 test("a tick taken back at once stays taken back", async ({ page, diffroom }) => {

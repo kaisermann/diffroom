@@ -409,14 +409,15 @@ test("c at a collapsed file has no change to comment on", async ({ page, diffroo
   await expect(page.locator("tr.chg-focus")).toHaveCount(0);
 });
 
-test("the keys do nothing behind the note that every file is viewed", async ({ page, diffroom }) => {
+test("viewing the last file updates progress without interrupting keyboard navigation", async ({ page, diffroom }) => {
   await openCode(page, diffroom);
   await markViewed(page, ROW);
   await markViewed(page, ORDERS);
-  await expect(page.locator(".celebration")).toBeVisible();
+  await expect(page.getByText("2 / 2 viewed").first()).toBeVisible();
+  await expect(page.getByText("Every file is viewed.")).toBeVisible();
   await expect(stoppedAt(page)).toHaveAttribute("data-path", ORDERS);
-  await page.keyboard.press("k");
-  await expect(stoppedAt(page)).toHaveAttribute("data-path", ORDERS);
+  await page.keyboard.press("j");
+  await expect(stoppedAt(page)).toHaveAttribute("data-path", ROW);
 });
 
 test("] takes the highlight off the change the reader left", async ({ page, diffroom }) => {

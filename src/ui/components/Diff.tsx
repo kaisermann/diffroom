@@ -1005,7 +1005,7 @@ function ExpandButton(props: { title: string; icon: JSX.Element; onClick: () => 
         props.onClick();
       }}
     >
-      {props.icon}
+      <span class="expand-gutter">{props.icon}</span>
       {props.children}
     </button>
   );
