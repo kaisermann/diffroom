@@ -189,7 +189,8 @@ function quotedText(range: Range): string {
 function selectionTarget(anchor: Node | null, focus: Node | null): Target | null {
   const thread = closest(anchor, ".thread[data-thread]");
   if (thread) return thread === closest(focus, ".thread[data-thread]") ? { kind: "reply", threadId: Number(thread.getAttribute("data-thread")) } : null;
-  if (closest(anchor, ".diff") || closest(anchor, ".thread") || closest(anchor, ".margin")) return null;
+  // A selection across prose and a snippet matches neither kind of anchor.
+  if ([anchor, focus].some((node) => closest(node, ".diff, .thread, .margin"))) return null;
   const holder = closest(anchor, "[data-aspect], [data-decision]");
   // A selection running into another aspect or decision is of neither: its quote would not be found in one.
   if (!(holder instanceof HTMLElement) || holder !== closest(focus, "[data-aspect], [data-decision]")) return null;

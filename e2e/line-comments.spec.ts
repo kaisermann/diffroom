@@ -279,6 +279,40 @@ test("selecting code text opens the line-range composer from the popover", async
   expect((await mex.threads())[0].anchor).toEqual({ kind: "line", file: FILE, side: "new", line: 28, startSide: "new", startLine: 26 });
 });
 
+test("a comment on selected code in Review is the same thread in Changes", async ({ page, mex }) => {
+  const aspect = `${mex.url}aspects/01-what-changed-since-the-last-review`;
+  await page.goto(aspect);
+  const first = row(page, "new:26").locator("td.code");
+  const last = row(page, "new:28").locator("td.code");
+  await last.scrollIntoViewIfNeeded();
+  await drag(page, first, last);
+  const popover = page.locator(".selection-popover");
+  await expect(popover.getByRole("button", { name: "Comment" })).toBeVisible();
+  await expect(popover.getByRole("button", { name: "Rephrase" })).toHaveCount(0);
+  await popover.getByRole("button", { name: "Comment" }).click();
+  await expect(composer(page).locator("textarea")).toBeFocused();
+  await submit(page, "Can we keep this condition?");
+  await expect(below(page, "new:28").locator(".line-thread")).toContainText("Can we keep this condition?");
+
+  await file(page).getByRole("link", { name: "Open in Changes" }).click();
+  await expect(page).toHaveURL(/\/code\?diff=round#file-/);
+  const thread = below(page, "new:28").locator(".line-thread");
+  await expect(thread).toContainText("Can we keep this condition?");
+  await thread.locator("textarea").fill("Yes, it prevents cancelling a paid order.");
+  await thread.locator("textarea").press("ControlOrMeta+Enter");
+  await expect(thread).toContainText("Yes, it prevents cancelling a paid order.");
+
+  await page.goto(`${mex.url}code?diff=full`);
+  await expect(page.locator("section.diff").first()).toBeVisible();
+  await expect(page.getByText("Can we keep this condition?")).toHaveCount(0);
+
+  await page.goto(aspect);
+  await expect(below(page, "new:28").locator(".line-thread")).toContainText("Yes, it prevents cancelling a paid order.");
+  expect((await mex.threads()).map((t) => t.anchor)).toEqual([
+    { kind: "line", file: FILE, side: "new", line: 28, startSide: "new", startLine: 26 },
+  ]);
+});
+
 test("Explain uses the selected deleted line in the full split diff", async ({ page, mex }) => {
   await page.goto(`${mex.url}code?mode=split`);
   const cell = page.locator('section.diff[data-path="src/ui/OrderRow.tsx"] td.code[data-line-key="old:7"]');

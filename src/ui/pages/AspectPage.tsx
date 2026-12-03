@@ -1,12 +1,11 @@
 import { For, Show, Switch, Match, createEffect } from "solid-js";
 import { A, useLocation, useParams } from "@solidjs/router";
 import { useReview } from "../review.tsx";
-import { Diff } from "../components/Diff.tsx";
+import { Diff, codeSelection, fileAnchor } from "../components/Diff.tsx";
 import { MarginThreads, useSelectionPopover } from "../components/TextComments.tsx";
 import { CommentThread } from "../components/CommentThread.tsx";
 import { AspectProblems } from "../components/AspectProblems.tsx";
 import { Prose } from "../components/Prose.tsx";
-import { fileAnchor } from "../components/Diff.tsx";
 import { useComments } from "../comments.tsx";
 import { anchorQuote, describeAnchor } from "../../core/anchor.ts";
 import type { DiffRef, Thread, ThreadRef } from "../../core/types.ts";
@@ -39,10 +38,10 @@ export function AspectPage() {
     }
   });
 
-  // Text selection inside the prose or a thread -> "Comment"/"Explain"/"Rephrase" popover -> a thread in the margin.
+  // Prose comments go in the margin; code selections use the same line threads as Changes.
   let root: HTMLDivElement | undefined;
   let textRoot: HTMLDivElement | undefined;
-  const selection = useSelectionPopover(() => root);
+  const selection = useSelectionPopover(() => root, codeSelection);
 
   return (
     <Show when={review()} fallback={<p class="muted">Loading…</p>}>
