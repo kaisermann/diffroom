@@ -530,6 +530,9 @@ code {
   line-height: 1.12;
   text-wrap: balance;
 }
+.notebook-page .overview-header h1 {
+  font-weight: 650;
+}
 .overview-page p {
   margin: 0;
 }
@@ -680,6 +683,7 @@ code {
 .notebook-entry-heading h2 {
   margin: 0;
   font-size: clamp(20px, 3vw, 28px);
+  font-weight: 650;
   letter-spacing: -0.025em;
   line-height: 1.2;
   text-wrap: balance;
@@ -789,6 +793,7 @@ code {
 .notebook-replay {
   display: grid;
   gap: var(--space-4);
+  font-size-adjust: from-font;
   overflow-wrap: anywhere;
 }
 .replay-options {
@@ -814,6 +819,9 @@ code {
 }
 .notebook-replay legend {
   margin: 0;
+  color: var(--fg-muted);
+  font-size: 13px;
+  font-weight: 500;
 }
 .replay-stage {
   border: 1px solid var(--border);
@@ -831,14 +839,15 @@ code {
 }
 .replay-heading h3 {
   margin: var(--space-1) 0 0;
-  font-size: clamp(20px, 3vw, 27px);
+  font-size: clamp(18px, 3vw, 24px);
+  font-weight: 600;
   line-height: 1.15;
   letter-spacing: -0.025em;
   text-wrap: balance;
 }
 .replay-progress {
-  color: var(--done);
-  font: 600 12px/1.5 var(--mono);
+  color: var(--fg-muted);
+  font: 500 12px/1.5 var(--mono);
 }
 .replay-state {
   display: grid;
@@ -856,11 +865,12 @@ code {
 .replay-state > div > dt {
   color: var(--fg-muted);
   font-size: 13px;
-  font-weight: 600;
+  font-weight: 500;
 }
-.replay-state dd {
+.replay-state > div > dd {
   margin: var(--space-2) 0 0;
   max-inline-size: 62ch;
+  text-wrap: pretty;
 }
 .replay-actions {
   display: flex;
@@ -917,7 +927,7 @@ code {
   block-size: 24px;
   border: 1px solid var(--border-strong);
   border-radius: 50%;
-  font: 600 12px/1 var(--mono);
+  font: 500 12px/1 var(--mono);
 }
 .replay-events [aria-current="step"] {
   color: var(--done);
@@ -963,9 +973,14 @@ code {
 }
 .replay-screen figcaption {
   border-block-end: 1px solid var(--border);
+  font-weight: 500;
+}
+.replay-screen figcaption .muted {
+  font-weight: 400;
 }
 .replay-screen p {
   border-block-start: 1px solid var(--border);
+  font-weight: 500;
 }
 .replay-screen dl > div {
   display: flex;
@@ -975,7 +990,7 @@ code {
 }
 .replay-screen dd {
   margin: 0;
-  font-weight: 600;
+  font-weight: 650;
 }
 .notebook-replay .overview-evidence {
   display: flex;
@@ -984,7 +999,7 @@ code {
   margin: 0;
   padding-inline-start: 0;
   list-style: none;
-  font-size: 13px;
+  font: 500 12px/1.5 var(--mono);
 }
 .impact-page {
   gap: var(--space-8);
