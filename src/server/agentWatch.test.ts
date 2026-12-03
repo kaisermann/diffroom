@@ -33,6 +33,52 @@ test("an agent that left its wait loop is silent at once, and working again when
   assert.equal(watch.state({ waiting: false, lastWait: 4_000 }), "working");
 });
 
+test("the OpenCode session stays working without review activity, then becomes away when idle", async () => {
+  let running = true;
+  const watch = new AgentWatch({
+    now: () => 1_000,
+    openCodeSessionID: "ses_review",
+    readOpenCode: async (id) => {
+      assert.equal(id, "ses_review");
+      return running;
+    },
+  });
+  const endedWait = { waiting: false, lastWait: 2_000 };
+  await watch.refreshOpenCode();
+  assert.equal(watch.state(endedWait), "working");
+  running = false;
+  await watch.refreshOpenCode();
+  assert.equal(watch.state(endedWait), "silent");
+  assert.equal(watch.state({ ...endedWait, waiting: true }), "waiting");
+});
+
+test("an OpenCode result cannot change the status after a different session reopens the review", async () => {
+  const replies: Array<(running: boolean) => void> = [];
+  const watch = new AgentWatch({
+    openCodeSessionID: "ses_first",
+    readOpenCode: () => new Promise((resolve) => replies.push(resolve)),
+  });
+  const first = watch.refreshOpenCode();
+  watch.register(undefined, "ses_second");
+  const second = watch.refreshOpenCode();
+  replies[1](false);
+  await second;
+  replies[0](true);
+  await first;
+  assert.equal(watch.state(never), "silent");
+});
+
+test("an unavailable OpenCode service falls back to review activity", async () => {
+  const watch = new AgentWatch({
+    now: () => 1_000,
+    openCodeSessionID: "ses_review",
+    readOpenCode: async () => { throw new Error("OpenCode unavailable"); },
+  });
+  await watch.refreshOpenCode();
+  assert.equal(watch.state(never), "working");
+  assert.equal(watch.state({ waiting: false, lastWait: 2_000 }), "silent");
+});
+
 test("the agent's process is found among the ancestors only by its name", () => {
   assert.equal(findAgentPid("no-such-agent-name"), undefined);
 });

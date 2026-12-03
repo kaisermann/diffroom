@@ -43,6 +43,8 @@ export interface ServerOptions {
   agent?: string;
   /** The process of the agent running the review, when `diffroom serve` found it: its exit is shown in the UI. */
   agentPid?: number;
+  /** The OpenCode session that opened the review. */
+  openCodeSessionID?: string;
   /** See `FINISH_GRACE_MS`; shorter in tests. */
   finishGraceMs?: number;
 }
@@ -111,7 +113,7 @@ export async function startServer(opts: ServerOptions): Promise<ServerInfo> {
     return round;
   };
   // Any change of the review's files is the agent's doing: comments and viewed marks are not watched.
-  const agent = new AgentWatch({ pid: opts.agentPid });
+  const agent = new AgentWatch({ pid: opts.agentPid, openCodeSessionID: opts.openCodeSessionID });
   const agentState = () => {
     const c = listRounds(opts.reviewDir).length > 0 ? live() : null;
     return agent.state({ waiting: c?.agentWaiting() ?? false, lastWait: c?.waitedAt() ?? 0 });
@@ -130,14 +132,19 @@ export async function startServer(opts: ServerOptions): Promise<ServerInfo> {
     if (finish) throw new HttpError(409, "This review is finished.");
     return round;
   };
-  setInterval(() => {
+  const publishAgentState = () => {
     const now = agentState();
-    // The agent that would run `diffroom stop` has exited, or never came for the event. Looked at
-    // on every tick and not once at the finish: the agent may exit, or prove to be alive, after it.
-    if (finish && (agent.exited() || (!finish.taken && Date.now() - finish.at > (opts.finishGraceMs ?? FINISH_GRACE_MS)))) return void shutdown();
     if (now === shownAgentState) return;
     shownAgentState = now;
     sse.broadcast("threads", {});
+  };
+  void agent.refreshOpenCode().then(publishAgentState);
+  setInterval(() => {
+    // The agent that would run `diffroom stop` has exited, or never came for the event. Looked at
+    // on every tick and not once at the finish: the agent may exit, or prove to be alive, after it.
+    if (finish && (agent.exited() || (!finish.taken && Date.now() - finish.at > (opts.finishGraceMs ?? FINISH_GRACE_MS)))) return void shutdown();
+    publishAgentState();
+    if (!finish) void agent.refreshOpenCode().then(publishAgentState);
   }, 2_000).unref();
   watchDecisions(opts.reviewDir, () => sse.broadcast("decisions", {}));
   // The reviewer may comment on the code while the aspects are still being
@@ -249,8 +256,12 @@ export async function startServer(opts: ServerOptions): Promise<ServerInfo> {
       }
       if (route === "POST /api/agent") {
         // `diffroom serve` found this server running: the agent that ran it is the one to watch now.
-        const body = await readJson<{ pid?: unknown }>(req);
-        agent.register(typeof body.pid === "number" ? body.pid : undefined);
+        const body = await readJson<{ pid?: unknown; openCodeSessionID?: unknown }>(req);
+        agent.register(
+          typeof body.pid === "number" ? body.pid : undefined,
+          typeof body.openCodeSessionID === "string" ? body.openCodeSessionID : undefined,
+        );
+        void agent.refreshOpenCode().then(publishAgentState);
         sse.broadcast("threads", {});
         return json(res, { ok: true });
       }

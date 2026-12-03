@@ -311,6 +311,7 @@ async function serve(args: string[], openChanges = false) {
   const dir = reviewDir(values.review);
   if (!existsSync(dir)) fail(`diffroom serve: ${dir} does not exist (run \`diffroom start\` first)`);
   if (values.agent && !AGENTS[values.agent]) fail(`diffroom serve: --agent is one of ${Object.keys(AGENTS).join(", ")}`);
+  const openCodeSessionID = values.agent ? undefined : process.env.OPENCODE_SESSION_ID;
   const open = values.open;
   const page = (url: string) => openChanges ? `${url}code` : startPage(dir, url);
 
@@ -323,6 +324,7 @@ async function serve(args: string[], openChanges = false) {
       idleTimeoutMs: Number(values["idle-timeout"]) * 60_000,
       agent: values.agent,
       agentPid: Number(values["agent-pid"]) || undefined,
+      openCodeSessionID,
     });
     console.log(`diffroom: serving ${dir} at ${page(info.url)}`);
     if (open) openBrowser(page(info.url));
@@ -337,7 +339,7 @@ async function serve(args: string[], openChanges = false) {
     await fetch(`${existing.url}api/agent`, {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ pid: agentPid }),
+      body: JSON.stringify({ pid: agentPid, openCodeSessionID }),
     }).catch(() => {});
     console.log(page(existing.url));
     if (open) openBrowser(page(existing.url));

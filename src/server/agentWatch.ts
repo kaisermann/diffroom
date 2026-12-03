@@ -1,10 +1,9 @@
-// What the agent that runs the review is doing, as far as the server can
-// tell. The agent never reports to the server while it writes the aspects, so
-// this is put together from what can be observed: its `diffroom wait` calls, its
-// process (when `diffroom serve` could find it) and the files it writes.
+// OpenCode reports whether the session that opened the review is running.
+// Otherwise Diffroom infers activity from `wait`, the agent's process and review files.
 
-import { execFileSync } from "node:child_process";
+import { execFile, execFileSync } from "node:child_process";
 import path from "node:path";
+import { promisify } from "node:util";
 import type { AgentState } from "../core/types.ts";
 
 /** Writing one aspect takes a couple of minutes at most; nothing for this long means the agent has stopped. */
@@ -17,25 +16,54 @@ export interface AgentSigns {
   lastWait: number;
 }
 
+type OpenCodeSession = { id: string; running?: boolean; checking?: boolean };
+type ReadOpenCodeSession = (id: string) => Promise<boolean | undefined>;
+
 export class AgentWatch {
   private pid: number | undefined;
-  private lastWork: number;
+  private lastWork = 0;
   private now: () => number;
   private alive: (pid: number) => boolean;
   private silentMs: number;
+  private openCode?: OpenCodeSession;
+  private readOpenCode: ReadOpenCodeSession;
 
-  constructor(opts: { pid?: number; now?: () => number; alive?: (pid: number) => boolean; silentMs?: number } = {}) {
-    this.pid = opts.pid;
+  constructor(opts: {
+    pid?: number;
+    openCodeSessionID?: string;
+    now?: () => number;
+    alive?: (pid: number) => boolean;
+    silentMs?: number;
+    readOpenCode?: ReadOpenCodeSession;
+  } = {}) {
     this.now = opts.now ?? Date.now;
     this.alive = opts.alive ?? processAlive;
     this.silentMs = opts.silentMs ?? AGENT_SILENT_MS;
-    this.lastWork = this.now();
+    this.readOpenCode = opts.readOpenCode ?? readOpenCodeSession;
+    this.register(opts.pid, opts.openCodeSessionID);
   }
 
-  /** An agent (re)opened the review: `diffroom serve` on a server that already runs. */
-  register(pid: number | undefined) {
+  /** Selects the agent to track when the review opens or reopens. */
+  register(pid: number | undefined, openCodeSessionID?: string) {
     this.pid = pid;
+    this.openCode = openCodeSessionID && /^ses_[0-9A-Za-z]+$/.test(openCodeSessionID)
+      ? { id: openCodeSessionID }
+      : undefined;
     this.work();
+  }
+
+  /** Refreshes the status of the registered OpenCode session, if any. */
+  async refreshOpenCode() {
+    const session = this.openCode;
+    if (!session || session.checking) return;
+    session.checking = true;
+    try {
+      session.running = await this.readOpenCode(session.id);
+    } catch {
+      session.running = undefined;
+    } finally {
+      session.checking = false;
+    }
   }
 
   /** The agent did something other than waiting: wrote a file of the review, answered a comment. */
@@ -49,12 +77,29 @@ export class AgentWatch {
   }
 
   state(signs: AgentSigns): AgentState {
+    if (this.openCode?.running === true) return "working";
     if (signs.waiting) return "waiting";
     if (this.exited()) return "gone";
+    if (this.openCode?.running === false) return "silent";
     // It was in its `diffroom wait` loop and left it without doing anything since.
     if (signs.lastWait > this.lastWork) return "silent";
     return this.now() - this.lastWork > this.silentMs ? "silent" : "working";
   }
+}
+
+const exec = promisify(execFile);
+
+/** Uses the OpenCode CLI to query the local service with its normal authentication. */
+async function readOpenCodeSession(id: string): Promise<boolean | undefined> {
+  const { stdout } = await exec("opencode", ["api", "get", "/api/session/active"], { timeout: 1_500 });
+  const response: unknown = JSON.parse(stdout);
+  if (!response || typeof response !== "object" || !("data" in response)) return undefined;
+  const { data } = response;
+  if (!data || typeof data !== "object" || Array.isArray(data)) return undefined;
+  if (!Object.hasOwn(data, id)) return false;
+  const status: unknown = (data as Record<string, unknown>)[id];
+  if (status && typeof status === "object" && "type" in status && status.type === "running") return true;
+  return undefined;
 }
 
 function processAlive(pid: number): boolean {

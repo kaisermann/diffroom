@@ -184,7 +184,7 @@ function Layout(props: { children?: JSX.Element }) {
 const TITLE = "Diffroom";
 
 const AGENT_STATUS: Record<AgentState, { label: string; title: string }> = {
-  working: { label: "agent working", title: "The agent is writing the review." },
+  working: { label: "agent working", title: "The agent is active." },
   waiting: { label: "agent connected", title: "The agent is waiting for your comments." },
   gone: { label: "agent stopped", title: "The agent's session has ended. Reopen the review from your agent to continue." },
   silent: { label: "agent away", title: "The agent has not been heard of for a while: it is not writing and not running diffroom wait." },
