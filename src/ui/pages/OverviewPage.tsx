@@ -203,8 +203,28 @@ function NotebookReplay(props: { replay: Extract<NotebookSection, { kind: "repla
   };
   return (
     <div class="notebook-replay">
-      <Show when={props.replay.cases.length === 1}>
-        <p>{props.replay.prompt}</p>
+      <Show when={props.replay.cases.length > 1} fallback={<p>{props.replay.prompt}</p>}>
+        <fieldset class="notebook-choices">
+          <legend>{props.replay.prompt}</legend>
+          <div class="replay-options">
+            <For each={props.replay.cases}>
+              {(item) => (
+                <label>
+                  <input
+                    type="radio"
+                    name={name}
+                    checked={choice() === item}
+                    onChange={() => {
+                      setEvent(step().event.trim());
+                      setSelected(item.label);
+                    }}
+                  />
+                  <span>{item.label}</span>
+                </label>
+              )}
+            </For>
+          </div>
+        </fieldset>
       </Show>
       <div class="replay-stage">
         <div role="status" aria-atomic="true">
@@ -239,29 +259,6 @@ function NotebookReplay(props: { replay: Extract<NotebookSection, { kind: "repla
           </button>
         </div>
       </div>
-      <Show when={props.replay.cases.length > 1}>
-        <fieldset class="notebook-choices">
-          <legend>{props.replay.prompt}</legend>
-          <div class="replay-options">
-            <For each={props.replay.cases}>
-              {(item) => (
-                <label>
-                  <input
-                    type="radio"
-                    name={name}
-                    checked={choice() === item}
-                    onChange={() => {
-                      setEvent(step().event.trim());
-                      setSelected(item.label);
-                    }}
-                  />
-                  <span>{item.label}</span>
-                </label>
-              )}
-            </For>
-          </div>
-        </fieldset>
-      </Show>
       <ol class="replay-events" role="list" aria-label="Replay steps">
         <For each={steps()}>
           {(item, position) => (
