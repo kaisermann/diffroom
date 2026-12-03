@@ -14,9 +14,22 @@ Before publishing, open the page at phone width. Check that the title, labels, a
 | More than one question about a change | A Home notebook (`sections`). Add a section only if it shows something new. |
 | What the same case does before and after | A small table or side-by-side comparison in Review. Use the same input and compare at the same step. Use a chart for measurements and name the units and conditions. |
 
-## Open Home with what changed
+## Help a new reader get started on Home
 
-Name what this round enables in the title and opening, then show it with an example. If a follow-up adds one operation, name that operation. Read just the opening on the page. A new reader should know what changed without opening the example. Keep sample names out of the title unless the change is specific to them.
+Write for someone landing on Home with no chat history, PR description, or familiarity with the project. Name what this round changes in the title. In the opening, explain who or what uses the feature, what they were trying to do, what happened before, and what changes now. Define unfamiliar terms where they first matter. Use plain words and keep exact code names where they help someone find the evidence.
+
+Give the reader enough background to follow the example. Use a short section or diagram if the opening would get crowded. For a follow-up, explain the existing feature briefly and show which part this round changes. Keep sample names out of the title unless the change is specific to them.
+
+For a UI change, name the product screen or form and the control. Show the starting value, the action (or event), and what appears next. Use a screenshot if you can capture the real screen; otherwise show a small sketch and label it as such. If only a shared control is verified, show that control in a form and say so. For code without a UI, show a real caller or job, what starts it, and what it returns or writes.
+
+Read Home from the top without opening another tab. Can you explain what this part of the system does, why the change matters, and how the first example shows it? Fill the gap on Home. Link the patch, tests, and longer background for readers who want to go deeper.
+
+Example from a shared time field test: the user types `09:00` while the form receives `10:00` as its saved time. Keep that setup visible above the choices.
+
+| What the user does | What the field shows | What the form gets |
+|---|---|---|
+| Press Tab to leave the field | `10:00` | No edit |
+| Press Enter to choose the typed time | `09:00` | A `09:00` edit |
 
 ## Worked comparison: the order changed while you were looking
 
@@ -31,7 +44,9 @@ The patch tells the order row that the write changed nothing. A refund needs a s
 
 ## Worked rewrite: a layout binding
 
-Home title: "Declare a Firestore layout once." The opening shows how one layout builds and matches paths. Bind it to either SDK to get native references and queries.
+Home title: "Declare a Firestore layout once."
+
+Opening: "Every Firestore document has an address made of collection names and IDs. App code needs to build those addresses and tell which IDs an existing address contains. A layout declares which document types can live at which addresses. Callers can use that declaration to build or read a path, or connect it to the Client or Admin SDK to get a reference they can use in a Firestore call."
 
 Example section: "Same stop ID, two Firestore addresses." Use the same `routeId` and `stopId` under two parents:
 

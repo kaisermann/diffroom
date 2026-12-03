@@ -9,7 +9,7 @@ mex overview impact --review "$target" --round "$round" --source "$source" < imp
 
 ## Home
 
-Name what changed in this round. Set exactly one of `nodes` (a concept map), `mermaid` (one diagram), or `sections` (a notebook). Use `other` for changes worth mentioning outside the main explanation.
+Use a notebook for most reviews so the opening has room for context. A standalone map or diagram is enough when its visible labels and notes tell the whole story. Set exactly one of `nodes` (a concept map), `mermaid` (one diagram), or `sections` (a notebook). Use `other` for changes worth mentioning outside the main explanation.
 
 Use up to four `nodes` with short notes. Every changed node needs a `file` from `diff.patch`: use the new path for a rename and the old path for a deletion. Changes has the complete file list.
 
@@ -43,7 +43,7 @@ Put the Mermaid text in `source` without Markdown fences, frontmatter, directive
 }
 ```
 
-Use one to six `sections` in reading order. Add an `intro` if the title needs one sentence of explanation. Each section has a `title`, an optional `note`, and a `kind`:
+Write an `intro` that helps a new reader get started. Use one to six `sections` in reading order. Each section has a `title`, an optional `note`, and a `kind`:
 
 - `concept-map`: use the same `nodes` as in a standalone map.
 - `diagram`: use the same `mermaid` object as in a standalone diagram.
@@ -58,8 +58,8 @@ If a save would overwrite published content, read `map.json` and keep that conte
 {
   "patch": "<SHA-256 of diff.patch>",
   "content": {
-    "title": "Cancelling a pending order",
-    "intro": "The order row asks for confirmation before it sends a cancellation request.",
+    "title": "Confirm cancellation and warn when the order has changed",
+    "intro": "The orders screen offers Cancel while an order is pending. The database already skips the update if the order has since been paid, but the screen used to refresh without explaining why. Now the screen asks for confirmation and warns you if the order can no longer be cancelled.",
     "sections": [
       {
         "kind": "concept-map",
