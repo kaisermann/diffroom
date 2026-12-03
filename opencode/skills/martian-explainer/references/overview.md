@@ -48,7 +48,10 @@ Write an `intro` that helps a new reader get started. Use one to six `sections` 
 - `concept-map`: use the same `nodes` as in a standalone map.
 - `diagram`: use the same `mermaid` object as in a standalone diagram.
 - `example`: write a short `prompt` and two to five `cases` with distinct labels. Home selects the first case. Give each case a `result`, one to six `steps`, and evidence `files` from the patch. Home shows these examples without running the code.
+- `replay`: use when the order of events matters. Set a `prompt` and one to five `cases` with distinct labels. Each case has two to six `steps`. For each step give the `event`, what the person or caller sees (`visible`), what the code does (`effect`), and the patch paths that support it (`files`). Give events distinct names within a case. Use the same name for comparable events across cases so readers stay at that moment when switching.
 - `pending`: reserve a section by title. Fill it in place when ready, or remove it if no longer needed.
+
+For a UI replay, set `visible` to an object with the `screen` name, one to four `fields` (`label` and `value`), and an optional `message` with the exact feedback shown at that step. Home renders a labeled sketch. Keep the same fields across steps so a change is easy to spot. For a non-UI replay, write the caller's observable output as plain text in `visible`.
 
 Open the review before writing so the reviewer can use Changes. `--full-review` starts Home with a draft when there is no saved report. Replace that placeholder with the opening and publish sections while the rest of the review is still being written. For a Home-only request, publish the outline if the notebook will take time. Have one writer save the full notebook as each section is ready. Home shows pending sections and marks new content with a **New** badge.
 
@@ -70,21 +73,24 @@ If a save would overwrite published content, read `map.json` and keep that conte
         ]
       },
       {
-        "kind": "example",
-        "title": "What happens at confirmation?",
-        "prompt": "Choose a response",
+        "kind": "replay",
+        "title": "What if the order is paid before you confirm?",
+        "prompt": "Choose what happens while the confirmation is open",
         "cases": [
           {
-            "label": "Confirm",
-            "result": "The pending order is cancelled.",
-            "steps": ["The order row calls the API.", "The API updates the row if it is still pending."],
-            "files": ["src/ui/OrderRow.tsx", "src/api/orders.ts"]
+            "label": "Order stays pending",
+            "steps": [
+              { "event": "Open confirmation", "visible": { "screen": "Order #42", "fields": [{ "label": "Status", "value": "Pending" }], "message": "Cancel order 42?" }, "effect": "No request yet.", "files": ["src/ui/OrderRow.tsx"] },
+              { "event": "Confirm cancellation", "visible": { "screen": "Order #42 after refresh", "fields": [{ "label": "Status", "value": "Cancelled" }] }, "effect": "One row updates. The API returns true.", "files": ["src/ui/OrderRow.tsx", "src/api/orders.ts"] }
+            ]
           },
           {
-            "label": "Decline",
-            "result": "No request is sent.",
-            "steps": ["The order row stops at the confirmation check."],
-            "files": ["src/ui/OrderRow.tsx"]
+            "label": "Payment arrives during confirmation",
+            "steps": [
+              { "event": "Open confirmation", "visible": { "screen": "Order #42", "fields": [{ "label": "Status", "value": "Pending" }], "message": "Cancel order 42?" }, "effect": "No request yet.", "files": ["src/ui/OrderRow.tsx"] },
+              { "event": "Payment arrives", "visible": { "screen": "Order #42", "fields": [{ "label": "Status", "value": "Pending" }], "message": "Cancel order 42?" }, "effect": "The order is now Paid. The cancellation code hasn't run.", "files": ["src/api/orders.ts"] },
+              { "event": "Confirm cancellation", "visible": { "screen": "Order #42", "fields": [{ "label": "Status", "value": "Pending" }], "message": "This order can no longer be cancelled." }, "effect": "No rows update. The API returns false.", "files": ["src/ui/OrderRow.tsx", "src/api/orders.ts"] }
+            ]
           }
         ]
       },

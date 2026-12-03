@@ -106,6 +106,7 @@ function MapContent(props: { map: ChangeMap; round: RoundInfo }) {
                   </div>
                 )}
                 {section.kind === "example" && <NotebookExample example={section} round={props.round} />}
+                {section.kind === "replay" && <NotebookReplay replay={section} round={props.round} />}
                 {section.kind === "pending" && <p class="overview-panel notebook-placeholder muted">Being written</p>}
               </section>
             );
@@ -171,6 +172,90 @@ function NotebookExample(props: { example: Extract<NotebookSection, { kind: "exa
           </Show>
           <EvidenceLinks files={choice().files} round={props.round} />
         </div>
+      </div>
+    </div>
+  );
+}
+
+function NotebookReplay(props: { replay: Extract<NotebookSection, { kind: "replay" }>; round: RoundInfo }) {
+  const name = createUniqueId();
+  const [selected, setSelected] = createSignal<string>();
+  const [event, setEvent] = createSignal<string>();
+  const choice = () => props.replay.cases.find((item) => item.label === selected()) ?? props.replay.cases[0];
+  const steps = () => choice().steps;
+  const step = () => steps().find((item) => item.event.trim() === event()) ?? steps()[0];
+  const visibleState = () => {
+    const visible = step().visible;
+    if (typeof visible === "string") return visible;
+    return (
+      <figure class="replay-screen">
+        <figcaption>{visible.screen} <span class="muted">· Sketch</span></figcaption>
+        <dl>
+          <For each={visible.fields}>
+            {(field) => <div><dt class="muted">{field.label}</dt><dd>{field.value}</dd></div>}
+          </For>
+        </dl>
+        <Show when={visible.message}>{(message) => <p>{message()}</p>}</Show>
+      </figure>
+    );
+  };
+  return (
+    <div class="overview-panel notebook-replay">
+      <p class="overview-label">Illustrated replay</p>
+      <Show when={props.replay.cases.length > 1} fallback={<p>{props.replay.prompt}</p>}>
+        <fieldset class="notebook-choices">
+          <legend>{props.replay.prompt}</legend>
+          <div class="notebook-options replay-options">
+            <For each={props.replay.cases}>
+              {(item) => (
+                <label>
+                  <input
+                    type="radio"
+                    name={name}
+                    checked={choice() === item}
+                    onChange={() => {
+                      setEvent(step().event.trim());
+                      setSelected(item.label);
+                    }}
+                  />
+                  <span>{item.label}</span>
+                </label>
+              )}
+            </For>
+          </div>
+        </fieldset>
+      </Show>
+      <ol class="replay-events" role="list" aria-label="Replay steps">
+        <For each={steps()}>
+          {(item, position) => (
+            <li>
+              <button
+                type="button"
+                class="button"
+                aria-current={step() === item ? "step" : undefined}
+                onClick={() => setEvent(item.event.trim())}
+              >
+                <span aria-hidden="true">{position() + 1}</span> {item.event}
+              </button>
+            </li>
+          )}
+        </For>
+      </ol>
+      <div class="notebook-result">
+        <div role="status" aria-atomic="true">
+          <h3>{step().event}</h3>
+          <dl class="replay-state">
+            <div>
+              <dt class="overview-label">What you see</dt>
+              <dd>{visibleState()}</dd>
+            </div>
+            <div>
+              <dt class="overview-label">What the code does</dt>
+              <dd>{step().effect}</dd>
+            </div>
+          </dl>
+        </div>
+        <EvidenceLinks files={step().files} round={props.round} />
       </div>
     </div>
   );

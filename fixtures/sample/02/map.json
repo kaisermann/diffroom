@@ -1,26 +1,109 @@
 {
   "patch": "552adcce020a70c580a9dd62ac76c6a9816b18f0c05df2e93d1251e7f2419531",
   "content": {
-    "title": "Cancelling an order",
-    "nodes": [
+    "title": "Confirm before cancelling an order",
+    "intro": "On the orders screen, Cancel used to send the request as soon as you clicked. The database already refused to cancel paid orders, but the row gave no warning. Now it asks you to confirm and explains if the order can no longer be cancelled.",
+    "sections": [
       {
-        "name": "Order row",
-        "note": "Asks for confirmation. Warns if no row changes.",
-        "changed": true,
-        "file": "src/ui/OrderRow.tsx"
+        "kind": "replay",
+        "title": "What if the payment arrives before you confirm?",
+        "note": "The example assumes the orders list refreshes when the row asks it to.",
+        "prompt": "Choose when the payment arrives",
+        "cases": [
+          {
+            "label": "No payment before confirmation",
+            "steps": [
+              {
+                "event": "Open confirmation",
+                "visible": {
+                  "screen": "Order #42",
+                  "fields": [{ "label": "Status", "value": "Pending" }],
+                  "message": "Cancel order 42?"
+                },
+                "effect": "The database still has Pending. The screen waits for your answer without sending a request.",
+                "files": ["src/ui/OrderRow.tsx"]
+              },
+              {
+                "event": "Confirm cancellation",
+                "visible": {
+                  "screen": "Order #42 after refresh",
+                  "fields": [{ "label": "Status", "value": "Cancelled" }]
+                },
+                "effect": "The update matches one pending row. The API returns true and the row asks the list to refresh.",
+                "files": ["src/api/orders.ts", "src/ui/OrderRow.tsx"]
+              }
+            ]
+          },
+          {
+            "label": "Payment arrives during confirmation",
+            "steps": [
+              {
+                "event": "Open confirmation",
+                "visible": {
+                  "screen": "Order #42",
+                  "fields": [{ "label": "Status", "value": "Pending" }],
+                  "message": "Cancel order 42?"
+                },
+                "effect": "The database still has Pending. The screen waits for your answer without sending a request.",
+                "files": ["src/ui/OrderRow.tsx"]
+              },
+              {
+                "event": "Payment arrives",
+                "visible": {
+                  "screen": "Order #42",
+                  "fields": [{ "label": "Status", "value": "Pending" }],
+                  "message": "Cancel order 42?"
+                },
+                "effect": "Order #42 is already Paid in the database. The cancellation code hasn't run.",
+                "files": ["src/api/orders.ts", "src/ui/OrderRow.tsx"]
+              },
+              {
+                "event": "Confirm cancellation",
+                "visible": {
+                  "screen": "Order #42",
+                  "fields": [{ "label": "Status", "value": "Pending" }],
+                  "message": "This order can no longer be cancelled."
+                },
+                "effect": "The update matches zero rows. The API returns false and leaves the paid order untouched.",
+                "files": ["src/api/orders.ts", "src/ui/OrderRow.tsx"]
+              },
+              {
+                "event": "Dismiss warning",
+                "visible": {
+                  "screen": "Order #42 after refresh",
+                  "fields": [{ "label": "Status", "value": "Paid" }]
+                },
+                "effect": "The row asks the list to refresh, so the screen now shows the saved status.",
+                "files": ["src/api/orders.ts", "src/ui/OrderRow.tsx"]
+              }
+            ]
+          }
+        ]
       },
       {
-        "name": "Orders API",
-        "changed": true,
-        "file": "src/api/orders.ts",
-        "fromPrevious": "calls",
-        "backToPrevious": "now returns yes/no"
-      },
-      {
-        "name": "Orders table",
-        "note": "The query only cancels pending orders.",
-        "changed": false,
-        "fromPrevious": "runs update"
+        "kind": "concept-map",
+        "title": "Where the warning comes from",
+        "nodes": [
+          {
+            "name": "Order row",
+            "note": "Asks for confirmation. Warns if no row changes.",
+            "changed": true,
+            "file": "src/ui/OrderRow.tsx"
+          },
+          {
+            "name": "Orders API",
+            "changed": true,
+            "file": "src/api/orders.ts",
+            "fromPrevious": "calls",
+            "backToPrevious": "now returns yes/no"
+          },
+          {
+            "name": "Orders table",
+            "note": "The query only cancels pending orders.",
+            "changed": false,
+            "fromPrevious": "runs update"
+          }
+        ]
       }
     ],
     "other": [
