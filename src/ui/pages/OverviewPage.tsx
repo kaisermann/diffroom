@@ -3,6 +3,7 @@ import { A } from "@solidjs/router";
 import type { ChangeMap, MapNode, NotebookSection } from "../../core/overview.ts";
 import type { RoundInfo } from "../../core/types.ts";
 import { MermaidDiagram } from "../components/MermaidDiagram.tsx";
+import { ArrowRightIcon } from "../icons.tsx";
 import { useSelectedReview } from "../review.tsx";
 import { changesLink } from "../reportEvidence.ts";
 
@@ -184,8 +185,9 @@ function NotebookReplay(props: { replay: Extract<NotebookSection, { kind: "repla
   const choice = () => props.replay.cases.find((item) => item.label === selected()) ?? props.replay.cases[0];
   const steps = () => choice().steps;
   const step = () => steps().find((item) => item.event.trim() === event()) ?? steps()[0];
-  const visibleState = () => {
-    const visible = step().visible;
+  const index = () => steps().indexOf(step());
+  const next = () => steps()[index() + 1];
+  const visibleState = (visible: ReturnType<typeof step>["visible"]) => {
     if (typeof visible === "string") return visible;
     return (
       <figure class="replay-screen">
@@ -200,12 +202,47 @@ function NotebookReplay(props: { replay: Extract<NotebookSection, { kind: "repla
     );
   };
   return (
-    <div class="overview-panel notebook-replay">
-      <p class="overview-label">Illustrated replay</p>
-      <Show when={props.replay.cases.length > 1} fallback={<p>{props.replay.prompt}</p>}>
+    <div class="notebook-replay">
+      <Show when={props.replay.cases.length === 1}>
+        <p>{props.replay.prompt}</p>
+      </Show>
+      <div class="replay-stage">
+        <div role="status" aria-atomic="true">
+          <header class="replay-heading">
+            <p class="replay-progress">Step {index() + 1} of {steps().length}</p>
+            <h3>{step().event}</h3>
+          </header>
+          <dl class="replay-state">
+            <div>
+              <dt>What you see</dt>
+              <dd>
+                <Show when={step()} keyed>
+                  {(current) => <div classList={{ "replay-sketch-in": !!event() }}>{visibleState(current.visible)}</div>}
+                </Show>
+              </dd>
+            </div>
+            <div>
+              <dt>What the code does</dt>
+              <dd>{step().effect}</dd>
+            </div>
+          </dl>
+        </div>
+        <div class="replay-actions">
+          <button
+            type="button"
+            class="button"
+            classList={{ primary: !!next() }}
+            onClick={() => setEvent((next() ?? steps()[0]).event.trim())}
+          >
+            <span>{next() ? `Next: ${next().event}` : "Start over"}</span>
+            <ArrowRightIcon />
+          </button>
+        </div>
+      </div>
+      <Show when={props.replay.cases.length > 1}>
         <fieldset class="notebook-choices">
           <legend>{props.replay.prompt}</legend>
-          <div class="notebook-options replay-options">
+          <div class="replay-options">
             <For each={props.replay.cases}>
               {(item) => (
                 <label>
@@ -231,32 +268,17 @@ function NotebookReplay(props: { replay: Extract<NotebookSection, { kind: "repla
             <li>
               <button
                 type="button"
-                class="button"
                 aria-current={step() === item ? "step" : undefined}
                 onClick={() => setEvent(item.event.trim())}
               >
-                <span aria-hidden="true">{position() + 1}</span> {item.event}
+                <span aria-hidden="true" class="replay-step-number">{position() + 1}</span>
+                <span>{item.event}</span>
               </button>
             </li>
           )}
         </For>
       </ol>
-      <div class="notebook-result">
-        <div role="status" aria-atomic="true">
-          <h3>{step().event}</h3>
-          <dl class="replay-state">
-            <div>
-              <dt class="overview-label">What you see</dt>
-              <dd>{visibleState()}</dd>
-            </div>
-            <div>
-              <dt class="overview-label">What the code does</dt>
-              <dd>{step().effect}</dd>
-            </div>
-          </dl>
-        </div>
-        <EvidenceLinks files={step().files} round={props.round} />
-      </div>
+      <EvidenceLinks files={step().files} round={props.round} />
     </div>
   );
 }

@@ -33,7 +33,12 @@ test("the Home replay shows why the same action can end differently", async ({ p
   const screen = state.getByRole("figure");
   await expect(screen).toContainText("Order #42 · Sketch");
   await expect(screen).toContainText("Cancel order 42?");
-  await replay.getByRole("button", { name: "Confirm cancellation" }).click();
+  const advance = replay.getByRole("button", { name: /^(Next:|Start over)/ });
+  await expect(advance).toHaveAccessibleName("Next: Confirm cancellation");
+  await advance.focus();
+  await page.keyboard.press("Enter");
+  await expect(advance).toBeFocused();
+  await expect(advance).toHaveAccessibleName("Start over");
   await expect(screen).toContainText("Cancelled");
   await expect(state).toContainText("API returns true");
 
@@ -43,11 +48,11 @@ test("the Home replay shows why the same action can end differently", async ({ p
   const paid = replay.getByRole("radio", { name: "Payment arrives during confirmation" });
   await expect(paid).toBeChecked();
   await expect(state).toContainText("matches zero rows");
-  await replay.getByRole("button", { name: "Payment arrives" }).click();
+  await replay.getByRole("button", { name: "Payment arrives", exact: true }).click();
   await expect(screen).toContainText("Pending");
   await expect(screen).toContainText("Cancel order 42?");
   await expect(state).toContainText("Paid in the database");
-  const confirm = replay.getByRole("button", { name: "Confirm cancellation" });
+  const confirm = replay.getByRole("button", { name: "Confirm cancellation", exact: true });
   await confirm.focus();
   await page.keyboard.press("Enter");
   await expect(confirm).toBeFocused();
@@ -78,7 +83,8 @@ test("the Home replay shows why the same action can end differently", async ({ p
   await expect(confirm).toBeFocused();
   await expect(confirm).toHaveAttribute("aria-current", "step");
   await expect(state).toContainText("matches zero rows");
-  await replay.getByRole("button", { name: "Dismiss warning" }).click();
+  await expect(advance).toHaveAccessibleName("Next: Dismiss warning");
+  await advance.click();
   await expect(screen).toContainText("Paid");
   await expect(screen).not.toContainText("This order can no longer be cancelled");
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(320);
