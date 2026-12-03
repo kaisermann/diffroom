@@ -36,10 +36,10 @@ test("a hunk viewed in a snippet is marked on the Code page, and the other way r
   await expect(hunkViewed(page)).not.toBeChecked();
   await expect(hunkViewed(page)).toHaveJSProperty("indeterminate", true);
 
-  // Every hunk of the file is viewed with that, so the file is, and stays open where it is being read.
-  await saved(page, () => hunkViewed(page).check());
+  // The final hunk completes the file, so Changes collapses it.
+  await saved(page, () => hunkViewed(page).click());
   await expect(fileViewed(page)).toBeChecked();
-  await expect(file(page)).not.toHaveClass(/\bcollapsed\b/);
+  await expect(file(page)).toHaveClass(/\bcollapsed\b/);
 
   // The snippet of the rest of the hunk is viewed now, after a reload as well.
   await page.goto(`${mex.url}aspects/04-what-needs-another-look`);

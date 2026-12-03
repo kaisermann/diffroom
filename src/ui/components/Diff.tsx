@@ -43,8 +43,8 @@ export function Diff(props: {
   onToggle?: () => void;
   actions?: JSX.Element;
   wholeFile?: boolean;
-  /** Called before a hunk's "Viewed" is changed here. */
-  onHunkViewed?: () => void;
+  /** Called after a hunk's Viewed mark is shown. */
+  onHunkViewed?: (hasDraft: boolean) => void;
 }) {
   const mode = () => props.mode ?? "unified";
   const [ownOpen, setOwnOpen] = createSignal(props.embedded || !props.file.noise);
@@ -69,8 +69,9 @@ export function Diff(props: {
   const marks: Marks = {
     is: (line) => viewed.isLineViewed(full(), line),
     set: (lines, value) => {
-      props.onHunkViewed?.();
+      const hasDraft = Array.from(section?.querySelectorAll("textarea") ?? []).some((input) => input.value.trim() !== "");
       void viewed.setLines(full(), lines, value);
+      props.onHunkViewed?.(hasDraft);
     },
   };
 
