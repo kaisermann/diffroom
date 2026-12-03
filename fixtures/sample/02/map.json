@@ -2,7 +2,7 @@
   "patch": "552adcce020a70c580a9dd62ac76c6a9816b18f0c05df2e93d1251e7f2419531",
   "content": {
     "title": "Confirm before cancelling an order",
-    "intro": "On the orders screen, Cancel used to send the request as soon as you clicked. The database already refused to cancel paid orders, but the row gave no warning. Now it asks you to confirm and explains if the order can no longer be cancelled.",
+    "intro": "Cancel now asks for confirmation on the orders screen and warns you if the order can no longer be cancelled. Before, it sent the request immediately. The database still protects paid orders; what changed is what the screen tells you.",
     "sections": [
       {
         "kind": "replay",
@@ -64,7 +64,7 @@
                   "fields": [{ "label": "Status", "value": "Pending" }],
                   "message": "This order can no longer be cancelled."
                 },
-                "effect": "The update matches zero rows. The API returns false and leaves the paid order untouched.",
+                "effect": "The update matches zero rows, just as before. The API now returns false, so the row can warn you instead of silently refreshing.",
                 "files": ["src/api/orders.ts", "src/ui/OrderRow.tsx"]
               },
               {

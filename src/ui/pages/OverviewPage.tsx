@@ -33,7 +33,9 @@ export function HomePage() {
               </Show>
               <h1>{content()?.title ?? data().subject}</h1>
               <Show when={notebook()?.intro}>{(intro) => <p class="notebook-intro">{intro()}</p>}</Show>
-              <A href={changesLink(data().round)}>View {fileCount(data().diff.length)} in Changes</A>
+              <A class="button primary overview-changes" href={changesLink(data().round)}>
+                View {fileCount(data().diff.length)} in Changes <ArrowRightIcon />
+              </A>
               <Show when={notebook()?.sections.some((section) => section.kind === "pending")}>
                 <p role="status" class="notebook-draft muted">Draft · Sections will appear here as they’re ready.</p>
               </Show>
@@ -251,12 +253,12 @@ function NotebookReplay(props: { replay: Extract<NotebookSection, { kind: "repla
           <button
             type="button"
             class="button"
-            classList={{ primary: !!next() }}
             onClick={() => setEvent((next() ?? steps()[0]).event.trim())}
           >
             <span>{next() ? `Next: ${next().event}` : "Start over"}</span>
             <ArrowRightIcon />
           </button>
+          <EvidenceLinks files={step().files} round={props.round} />
         </div>
       </div>
       <ol class="replay-events" role="list" aria-label="Replay steps">
@@ -275,7 +277,6 @@ function NotebookReplay(props: { replay: Extract<NotebookSection, { kind: "repla
           )}
         </For>
       </ol>
-      <EvidenceLinks files={step().files} round={props.round} />
     </div>
   );
 }
