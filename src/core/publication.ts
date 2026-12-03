@@ -5,7 +5,7 @@ import path from "node:path";
 const GENERATION_FILE = ".publication-source";
 
 /** Hashes the exact bytes of the round's saved diff.patch. */
-export function patchHash(patch: Buffer): string {
+function patchHash(patch: Buffer): string {
   return createHash("sha256").update(patch).digest("hex");
 }
 
@@ -59,29 +59,19 @@ export function publishArtifact(
   sourceId: string,
   target: string,
   content: string,
-  options: { beforeReplace?: () => void; createOnly?: boolean } = {},
 ): void {
   const temporary = path.join(dir, `.${path.basename(target)}-${randomUUID()}.tmp`);
   writeFileSync(temporary, content, { flag: "wx" });
   try {
     publicationPatch(dir, sourceId);
-    options.beforeReplace?.();
-    if (options.createOnly) {
-      try {
-        linkSync(temporary, target);
-      } catch (error) {
-        if ((error as NodeJS.ErrnoException).code !== "EEXIST") throw error;
-      }
-    } else {
-      renameSync(temporary, target);
-    }
+    renameSync(temporary, target);
   } finally {
     removeTemporary(temporary);
   }
 }
 
 /** Reads a file, treating only a missing file as absent. */
-export function readOptional(file: string): string | undefined {
+function readOptional(file: string): string | undefined {
   try {
     return readFileSync(file, "utf8");
   } catch (error) {
@@ -91,7 +81,7 @@ export function readOptional(file: string): string | undefined {
 }
 
 /** Removes a temporary file if it still exists. */
-export function removeTemporary(file: string): void {
+function removeTemporary(file: string): void {
   try {
     unlinkSync(file);
   } catch (error) {

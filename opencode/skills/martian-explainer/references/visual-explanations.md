@@ -8,24 +8,19 @@ Before publishing, open the page at phone width. Check that the title, labels, a
 
 | Show the reviewer | Use |
 |---|---|
-| How the changed parts work together | A concept map (`nodes`). Follow one real request or record. Skip a map that only names files or layers. |
-| What happens in order, or where a path splits | A Mermaid diagram that answers one question. |
-| How the result varies with an input | An interactive example. Start with a common case and offer choices that change the result. |
-| Why timing or the order of events changes the outcome | A replay (`replay`). Keep the starting point fixed and let the reader step through what they see and what the code does. |
-| More than one question about a change | A Home notebook (`sections`). Add a section only if it shows something new. |
+| How the changed parts work together | A small Mermaid flowchart. Follow one real request or record. |
+| Why timing or the order of events changes the outcome | A sequence diagram. Show where the paths diverge and what someone sees in each case. |
 | What the same case does before and after | A small table or side-by-side comparison in Review. Use the same input and compare at the same step. Use a chart for measurements and name the units and conditions. |
 
-## Help a new reader get started on Home
+## Make the explanation stand on its own
 
-Write for someone landing on Home with no chat history, PR description, or familiarity with the project. Lead with what this round changes. Then explain who or what uses the feature and how it worked before. Give each example a job: show which result, decision, or interaction the patch changes, and link to that patch. Define unfamiliar terms where they first matter.
+Write for someone new to the project. Lead with what this round changes. Explain who or what uses the feature and how it worked before. Show which result, decision, or interaction the patch changes, and link to that patch. Define unfamiliar terms where they first matter.
 
 Give the reader enough background to follow the example. Use a short section or diagram if the opening would get crowded. For a follow-up, explain the existing feature briefly and show which part this round changes. Keep sample names out of the title unless the change is specific to them.
 
 For a UI change, name the product screen or form and the control. Show the starting value, the action (or event), and what appears next. Use a screenshot if you can capture the real screen; otherwise show a small sketch and label it as such. If only a shared control is verified, show that control in a form and say so. For code without a UI, show a real caller or job, what starts it, and what it returns or writes.
 
-Read Home from the top without opening another tab. Can you explain what this part of the system does, why the change matters, and how the first example shows it? Fill the gap on Home. Link the patch, tests, and longer background for readers who want to go deeper.
-
-Example from a shared time field test: the user types `09:00` while the form receives `10:00` as its saved time. Keep that setup visible above the choices.
+Example from a shared time field test: the user types `09:00` while the form receives `10:00` as its saved time.
 
 | What the user does | What the field shows | What the form gets |
 |---|---|---|
@@ -45,7 +40,7 @@ The patch tells the order row that the write changed nothing. A refund needs a s
 
 ## Worked rewrite: a layout binding
 
-Home title: "Declare a Firestore layout once."
+Title: "Declare a Firestore layout once."
 
 Opening: "Every Firestore document has an address made of collection names and IDs. App code needs to build those addresses and tell which IDs an existing address contains. A layout declares which document types can live at which addresses. Callers can use that declaration to build or read a path, or connect it to the Client or Admin SDK to get a reference they can use in a Firestore call."
 
@@ -60,20 +55,6 @@ If the next question is what the SDK returns, show the call and result. For exam
 
 If a later round only adds `.new()` to bound document selectors, title it "Generate a document reference with an automatic ID." A stop under a route can illustrate the call.
 
-## Impact: show the result of the search
-
-Show what changed, who uses it, and what you checked. Group callers with the same result. Mark who needs to change and what still needs checking. Keep the file, commit, and check with each finding.
-
-Example: the SDK adds an export.
-
-| What the reviewer needs to know | What was found |
-|---|---|
-| Existing Admin imports | Three consumers still use the existing exports. |
-| Existing Client imports and query types | Two consumers use existing APIs. No new layout caller was found in the searched source. |
-| Still unknown | Downstream builds were not run; external consumers were not searched. |
-
-Let the reviewer choose a changed API or other dependency and see which systems use it. Label each connection with the import, call, or value. Link both the patch and the source you checked. Add a comparison if it helps the reviewer decide what to change or check next. Label proposed behavior as a what-if.
-
 ## Diagrams
 
 | Reader's question | Use |
@@ -86,7 +67,7 @@ Let the reviewer choose a changed API or other dependency and see which systems 
 
 Use short labels and give the diagram a text description that explains the result. Link the patch or use `@diff` beside the claim. When one call follows another, show whether the first causes the second or simply comes before it.
 
-Use a `mermaid` fence with `accDescr` in Review summaries or details, Decisions prose, and conversation messages. Home diagrams use raw Mermaid source and a `description` field.
+Use a `mermaid` fence with `accDescr` in Review summaries or details, Decisions prose, and conversation messages.
 
 ````markdown
 The API now tells the order row whether it changed anything.
@@ -102,13 +83,6 @@ sequenceDiagram
 
 @diff src/api/orders.ts
 ````
-
-## Interactive examples
-
-- Let the reader change one condition. Use labels like "Confirm" or "Order already paid."
-- Show the result, the steps that led to it, and the evidence for the selected choice. A short call or the value it returns can say more than a paragraph.
-- State assumptions that affect the result. The notebook illustrates the patch; it doesn't run it. If you ran a test or checked a trace separately, link it and say what it showed.
-- Use a replay when the interesting part happens between the action and the result. Start at the actual screen or caller. Change one event, such as a payment arriving during confirmation. Use the same fields in each screen sketch so readers can see when the screen disagrees with the saved state. Use a shared event, such as Confirm cancellation, to compare outcomes. If the choice only reveals an obvious one-line answer, put it on the page without a picker.
 
 ## Sources
 

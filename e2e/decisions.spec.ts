@@ -123,6 +123,8 @@ test("a selected piece of a decision is commented on or explained", async ({ pag
   await card.locator("textarea").fill("Who follows up on the TODO?");
   await card.getByRole("button", { name: "Comment" }).click();
   await expect(page.locator(".margin-card .thread")).toHaveCount(2);
+  const sent = page.locator(".margin-card .thread").filter({ hasText: "Who follows up on the TODO?" });
+  await expect(sent.locator("textarea")).toBeFocused();
 
   // A selection from the question into the text: the badge and the button between them are not quoted.
   await page.mouse.click(5, 300);
