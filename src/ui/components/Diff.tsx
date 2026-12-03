@@ -30,9 +30,8 @@ export function fileAnchor(path: string): string {
  * `open`/`onToggle` let the Code page control collapsing; `actions` go to the
  * right end of the header. `wholeFile`: show every line of the file, not just
  * the hunks and their context (when the file's new version is available).
- * Every hunk has a "Viewed" checkbox: its changed lines stay marked wherever
- * the file is shown, so what was read in a snippet is not read again on the
- * Code page.
+ * Snippets and files with multiple hunks have hunk-level "Viewed" controls.
+ * The changed lines stay marked wherever the file is shown.
  */
 export function Diff(props: {
   file: DiffFile;
@@ -67,6 +66,7 @@ export function Diff(props: {
   let header: HTMLElement | undefined;
   const slide = useSlide(open, () => section, () => header);
   const marks: Marks = {
+    canMarkHunk: () => !!props.embedded || props.file.hunks.length > 1,
     is: (line) => viewed.isLineViewed(full(), line),
     set: (lines, value) => {
       const hasDraft = Array.from(section?.querySelectorAll("textarea") ?? []).some((input) => input.value.trim() !== "");
@@ -211,7 +211,11 @@ export function settleChunksIn(root: ParentNode, above: number, below: number) {
 }
 
 /** The changed lines marked as viewed, for the file a diff shows. */
-type Marks = { is: (line: DiffLine) => boolean; set: (lines: DiffLine[], viewed: boolean) => void };
+type Marks = {
+  canMarkHunk: () => boolean;
+  is: (line: DiffLine) => boolean;
+  set: (lines: DiffLine[], viewed: boolean) => void;
+};
 
 /**
  * A hunk header row, with what can be expanded above it (`target` is the
@@ -947,7 +951,7 @@ function HunkRow(props: { header: HeaderBlock; expansion: Expansion; marks: Mark
         </Show>
       </td>
       <td colSpan={props.cols - props.numCols}>
-        <Show when={changed().length > 0}>
+        <Show when={props.marks.canMarkHunk() && changed().length > 0}>
           <label class="viewed-toggle hunk-viewed" classList={{ checked: all() }} title="Mark the changes of this hunk as viewed. They stay marked wherever the file is shown">
             <input
               type="checkbox"

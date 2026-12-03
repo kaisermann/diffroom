@@ -239,9 +239,16 @@ export function CodePage() {
   const after = (file: DiffFile) => files().slice(files().indexOf(file) + 1);
 
   /** Marks files as viewed (collapsing them) or not (opening them). */
-  const markViewed = (list: DiffFile[], value: boolean) => {
+  const markViewed = (list: DiffFile[], value: boolean, source: "file" | "bulk" = "bulk") => {
     const wasAll = viewedCount() === allFiles().length;
-    void viewed.set(list, value);
+    const [file] = list;
+    const hunk = source === "file" && file.hunks.length === 1 ? file.hunks[0] : undefined;
+    if (value && hunk?.lines.some((line) => line.kind !== "context")) {
+      // The file checkbox also marks its only hunk, which Review snippets share.
+      void viewed.setLines(file, hunk.lines, true);
+    } else {
+      void viewed.set(list, value);
+    }
     for (const f of list) setOpen(f, !value);
     if (value && !wasAll && viewedCount() === allFiles().length) setCelebrate(true);
   };
@@ -253,7 +260,7 @@ export function CodePage() {
   const toggleViewed = (file: DiffFile) => {
     const value = !viewed.isViewed(file);
     const next = after(file)[0];
-    markViewed([file], value);
+    markViewed([file], value, "file");
     nav.showFile(value && next ? next.path : file.path);
     track();
   };
@@ -654,7 +661,15 @@ export function CodePage() {
                   onHunkViewed={(hasDraft) => afterHunkViewed(file, hasDraft)}
                   actions={
                     <label class="viewed-toggle" classList={{ checked: viewed.isViewed(file) }} title="Mark as viewed (v)">
-                      <input type="checkbox" checked={viewed.isViewed(file)} onChange={() => toggleViewed(file)} />
+                      <input
+                        type="checkbox"
+                        checked={viewed.isViewed(file)}
+                        ref={(el) => createEffect(() => {
+                          el.indeterminate = file.hunks.length === 1 && !viewed.isViewed(file) &&
+                            file.hunks[0].lines.some((line) => viewed.isLineViewed(file, line));
+                        })}
+                        onChange={() => toggleViewed(file)}
+                      />
                       Viewed
                     </label>
                   }
