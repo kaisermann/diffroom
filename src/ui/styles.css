@@ -541,6 +541,16 @@ code {
   text-decoration: underline;
   text-underline-offset: 3px;
 }
+.overview-page .overview-changes {
+  min-block-size: 44px;
+  height: auto;
+  margin-block-start: var(--space-1);
+  text-decoration: none;
+  white-space: normal;
+}
+.overview-changes .icon {
+  flex: none;
+}
 .overview-label {
   color: var(--fg-muted);
   font: 600 12px/1.5 var(--mono);
@@ -874,7 +884,10 @@ code {
 }
 .replay-actions {
   display: flex;
-  justify-content: end;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2) var(--space-4);
   border-block-start: 1px solid var(--border);
 }
 .replay-actions .button {
@@ -992,12 +1005,13 @@ code {
   margin: 0;
   font-weight: 650;
 }
-.notebook-replay .overview-evidence {
+.replay-actions .overview-evidence {
   display: flex;
   flex-wrap: wrap;
   gap: var(--space-1) var(--space-4);
   margin: 0;
-  padding-inline-start: 0;
+  padding: 0;
+  border: 0;
   list-style: none;
   font: 500 12px/1.5 var(--mono);
 }

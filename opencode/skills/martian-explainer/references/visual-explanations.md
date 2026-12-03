@@ -17,7 +17,7 @@ Before publishing, open the page at phone width. Check that the title, labels, a
 
 ## Help a new reader get started on Home
 
-Write for someone landing on Home with no chat history, PR description, or familiarity with the project. Name what this round changes in the title. In the opening, explain who or what uses the feature, what they were trying to do, what happened before, and what changes now. Define unfamiliar terms where they first matter. Use plain words and keep exact code names where they help someone find the evidence.
+Write for someone landing on Home with no chat history, PR description, or familiarity with the project. Lead with what this round changes. Then explain who or what uses the feature and how it worked before. Give each example a job: show which result, decision, or interaction the patch changes, and link to that patch. Define unfamiliar terms where they first matter.
 
 Give the reader enough background to follow the example. Use a short section or diagram if the opening would get crowded. For a follow-up, explain the existing feature briefly and show which part this round changes. Keep sample names out of the title unless the change is specific to them.
 
