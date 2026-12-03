@@ -11,6 +11,7 @@ Before publishing, open the page at phone width. Check that the title, labels, a
 | How the changed parts work together | A concept map (`nodes`). Follow one real request or record. Skip a map that only names files or layers. |
 | What happens in order, or where a path splits | A Mermaid diagram that answers one question. |
 | How the result varies with an input | An interactive example. Start with a common case and offer choices that change the result. |
+| Why timing or the order of events changes the outcome | A replay (`replay`). Keep the starting point fixed and let the reader step through what they see and what the code does. |
 | More than one question about a change | A Home notebook (`sections`). Add a section only if it shows something new. |
 | What the same case does before and after | A small table or side-by-side comparison in Review. Use the same input and compare at the same step. Use a chart for measurements and name the units and conditions. |
 
@@ -33,7 +34,7 @@ Example from a shared time field test: the user types `09:00` while the form rec
 
 ## Worked comparison: the order changed while you were looking
 
-The row still shows **Pending**, but the order is already **Paid** when the user confirms cancellation. Hold that starting state fixed:
+The row still shows **Pending**, but the order is already **Paid** when the cancellation request reaches the API. Hold that starting state fixed:
 
 | | Database write | What the row learns | What the user sees |
 |---|---|---|---|
@@ -107,6 +108,7 @@ sequenceDiagram
 - Let the reader change one condition. Use labels like "Confirm" or "Order already paid."
 - Show the result, the steps that led to it, and the evidence for the selected choice. A short call or the value it returns can say more than a paragraph.
 - State assumptions that affect the result. The notebook illustrates the patch; it doesn't run it. If you ran a test or checked a trace separately, link it and say what it showed.
+- Use a replay when the interesting part happens between the action and the result. Start at the actual screen or caller. Change one event, such as a payment arriving during confirmation. Use the same fields in each screen sketch so readers can see when the screen disagrees with the saved state. Use a shared event, such as Confirm cancellation, to compare outcomes. If the choice only reveals an obvious one-line answer, put it on the page without a picker.
 
 ## Sources
 

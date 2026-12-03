@@ -7,10 +7,10 @@ import { expect, publicationArgs, test } from "./fixtures.ts";
 test("Home links to the round delta and an unwritten round points to the notebook and Changes", async ({ page, mex }) => {
   await page.setViewportSize({ width: 375, height: 812 });
   await page.goto(`${mex.url}home`);
-  await expect(page.getByRole("heading", { name: "Cancelling an order" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Confirm before cancelling an order" })).toBeVisible();
   await expect(page.getByText("now returns yes/no")).toBeVisible();
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(375);
-  await page.getByRole("link", { name: "OrderRow.tsx patch" }).click();
+  await page.getByRole("region", { name: "Where the warning comes from" }).getByRole("link", { name: "OrderRow.tsx patch" }).click();
   await expect(page).toHaveURL(/\/code\?round=02&diff=round#file-/);
   await expect(page.getByRole("button", { name: "Since round 1" })).toHaveAttribute("aria-pressed", "true");
   await expect(page.locator(".file-sidebar .tree-file")).toHaveCount(2);
@@ -22,7 +22,68 @@ test("Home links to the round delta and an unwritten round points to the noteboo
   await expect(page.getByText("Ask your review agent to map what changed", { exact: false })).toBeVisible();
   await expect(page.getByRole("link", { name: /View \d+ files in Changes/ })).toHaveAttribute("href", "/code?round=01");
   await expect(page.locator(".overview-footprint")).toHaveCount(0);
-  await expect(page.getByRole("heading", { name: "Cancelling an order" })).toHaveCount(0);
+  await expect(page.getByRole("heading", { name: "Confirm before cancelling an order" })).toHaveCount(0);
+});
+
+test("the Home replay shows why the same action can end differently", async ({ page, mex }) => {
+  await page.setViewportSize({ width: 320, height: 812 });
+  await page.goto(`${mex.url}home`);
+  const replay = page.getByRole("region", { name: "What if the payment arrives before you confirm?" });
+  const state = replay.getByRole("status");
+  const screen = state.getByRole("figure");
+  await expect(screen).toContainText("Order #42 · Sketch");
+  await expect(screen).toContainText("Cancel order 42?");
+  await replay.getByRole("button", { name: "Confirm cancellation" }).click();
+  await expect(screen).toContainText("Cancelled");
+  await expect(state).toContainText("API returns true");
+
+  const ordinary = replay.getByRole("radio", { name: "No payment before confirmation" });
+  await ordinary.focus();
+  await page.keyboard.press("ArrowRight");
+  const paid = replay.getByRole("radio", { name: "Payment arrives during confirmation" });
+  await expect(paid).toBeChecked();
+  await expect(state).toContainText("matches zero rows");
+  await replay.getByRole("button", { name: "Payment arrives" }).click();
+  await expect(screen).toContainText("Pending");
+  await expect(screen).toContainText("Cancel order 42?");
+  await expect(state).toContainText("Paid in the database");
+  const confirm = replay.getByRole("button", { name: "Confirm cancellation" });
+  await confirm.focus();
+  await page.keyboard.press("Enter");
+  await expect(confirm).toBeFocused();
+  await expect(confirm).toHaveAttribute("aria-current", "step");
+  await expect(state).toContainText("This order can no longer be cancelled");
+  await expect(state).toContainText("matches zero rows");
+
+  const report = JSON.parse(await readFile(path.join(mex.dir, "02", "map.json"), "utf8"));
+  const publish = () => spawnSync(
+    process.execPath,
+    [path.resolve("dist/cli.js"), "overview", "map", ...publicationArgs(mex.dir), "--replace"],
+    { input: JSON.stringify(report), encoding: "utf8" },
+  );
+  const payment = report.content.sections[0].cases[1].steps[1];
+  const files = payment.files;
+  const fields = payment.visible.fields;
+  payment.visible.fields = [];
+  expect(publish().status).toBe(1);
+  payment.visible.fields = fields;
+  payment.files = ["outside-the-patch.ts"];
+  expect(publish().status).toBe(1);
+  payment.files = files;
+  report.content.sections.push({ kind: "pending", title: "Where refunds are handled" });
+  const published = publish();
+  expect(published.status, published.stderr).toBe(0);
+  await expect(page.getByRole("heading", { name: "Where refunds are handled" })).toBeVisible();
+  await expect(paid).toBeChecked();
+  await expect(confirm).toBeFocused();
+  await expect(confirm).toHaveAttribute("aria-current", "step");
+  await expect(state).toContainText("matches zero rows");
+  await replay.getByRole("button", { name: "Dismiss warning" }).click();
+  await expect(screen).toContainText("Paid");
+  await expect(screen).not.toContainText("This order can no longer be cancelled");
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(320);
+  await replay.getByRole("link", { name: "src/api/orders.ts patch" }).click();
+  await expect(page).toHaveURL(/\/code\?round=02&diff=round#file-src:2Fapi:2Forders.ts$/);
 });
 
 test("Home distinguishes a saved notebook that is invalid from one describing an earlier patch", async ({ page, mex }) => {

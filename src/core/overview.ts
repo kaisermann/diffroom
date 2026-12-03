@@ -22,6 +22,14 @@ export type MapDiagram = { source: string; description: string; files: string[] 
 /** The result, trace, and evidence for one input to an illustrated example. */
 export type ExampleCase = { label: string; result: string; steps: string[]; files: string[] };
 
+/** What a caller sees and what the code does at one point in an illustrated sequence. */
+type ReplayStep = {
+  event: string;
+  visible: string | { screen: string; fields: { label: string; value: string }[]; message?: string };
+  effect: string;
+  files: string[];
+};
+
 /** One question and its map, diagram, or interactive example. */
 export type NotebookSection = {
   title: string;
@@ -30,6 +38,7 @@ export type NotebookSection = {
   | { kind: "concept-map"; nodes: MapNode[] }
   | { kind: "diagram"; mermaid: MapDiagram }
   | { kind: "example"; prompt: string; cases: ExampleCase[] }
+  | { kind: "replay"; prompt: string; cases: { label: string; steps: ReplayStep[] }[] }
   | { kind: "pending" }
 );
 
@@ -83,15 +92,29 @@ function isChangeMap(value: unknown, files: Set<string>): value is ChangeMap {
   const isExampleCase = (choice: unknown) =>
     isObject(choice) && isText(choice.label) && isText(choice.result) &&
     isTextList(choice.steps) && choice.steps.length >= 1 && choice.steps.length <= 6 && isEvidence(choice.files);
+  const isReplayView = (visible: unknown) =>
+    isText(visible) || (
+      isObject(visible) && isText(visible.screen) &&
+      Array.isArray(visible.fields) && visible.fields.length >= 1 && visible.fields.length <= 4 &&
+      visible.fields.every((field) => isObject(field) && isText(field.label) && isText(field.value)) &&
+      (visible.message === undefined || isText(visible.message))
+    );
+  const isReplayCase = (choice: unknown) =>
+    isObject(choice) && isText(choice.label) && Array.isArray(choice.steps) &&
+    choice.steps.length >= 2 && choice.steps.length <= 6 && choice.steps.every((step) =>
+      isObject(step) && isText(step.event) && isReplayView(step.visible) && isText(step.effect) && isEvidence(step.files),
+    ) && new Set(choice.steps.map((step) => step.event.trim())).size === choice.steps.length;
   const isSection = (section: unknown) => {
     if (!isObject(section) || !isText(section.title) || (section.note !== undefined && !isText(section.note))) return false;
     if (section.kind === "pending") return section.nodes === undefined && section.mermaid === undefined && section.cases === undefined;
     if (section.kind === "concept-map") return isNodes(section.nodes);
     if (section.kind === "diagram") return isDiagram(section.mermaid);
-    if (section.kind !== "example" || !isText(section.prompt)) return false;
+    if (!isText(section.prompt)) return false;
     const cases = section.cases;
-    return Array.isArray(cases) && cases.length >= 2 && cases.length <= 5 && cases.every(isExampleCase) &&
-      new Set(cases.map((choice) => choice.label.trim())).size === cases.length;
+    if (!Array.isArray(cases) || cases.length > 5) return false;
+    const validCases = section.kind === "example" && cases.length >= 2 && cases.every(isExampleCase) ||
+      section.kind === "replay" && cases.length >= 1 && cases.every(isReplayCase);
+    return validCases && new Set(cases.map((choice) => choice.label.trim())).size === cases.length;
   };
   if (!isObject(value) || !isText(value.title)) return false;
   const { nodes, mermaid, intro, other, sections } = value;
