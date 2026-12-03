@@ -345,6 +345,26 @@ code {
   background: var(--mark-strong);
 }
 
+.pull-request-identity {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: var(--space-1) var(--space-3);
+  padding: var(--space-2) var(--space-6);
+  border-bottom: 1px solid var(--border);
+  font-size: 13px;
+  overflow-wrap: anywhere;
+}
+.pull-request-identity a {
+  color: var(--fg-muted);
+  font-variant-numeric: tabular-nums;
+}
+.pull-request-identity span {
+  flex: 1 1 16rem;
+  min-width: 0;
+  font-weight: 500;
+}
+
 .banner {
   background: var(--bg-subtle);
   border-bottom: 1px solid var(--border);
@@ -1992,11 +2012,10 @@ kbd + kbd {
   color: var(--fg-muted);
 }
 
-/* The same toggle in a hunk header, for one hunk. */
-/* As tall as the file's own Viewed; it reaches into the row's padding, so a one-line header keeps its height. */
 .viewed-toggle.hunk-viewed {
-  float: right;
-  margin: -2px 0 -2px 12px;
+  flex: none;
+  align-self: center;
+  margin: 0 var(--space-3);
   color: var(--fg);
 }
 /* Changed lines marked as viewed: a bar on the left edge, under the current change's (see the change bars). */
@@ -2445,37 +2464,47 @@ kbd + kbd {
 .diff-table .hunk td {
   background: var(--hunk-bg);
   color: var(--fg-muted);
-  padding: 6px 12px;
+  padding: 0;
 }
-/* The hunk's header in full, wrapping as the code does, beside the floated "Viewed" toggle. */
+.hunk-controls {
+  display: flex;
+  min-height: var(--control-h);
+}
 .hunk-text {
-  display: block;
   white-space: pre-wrap;
-  word-break: break-all;
+  overflow-wrap: anywhere;
 }
-.diff-table .hunk td.hunk-expand {
-  padding: 0;
-  text-align: center;
-  vertical-align: middle;
+.hunk-controls > .hunk-text {
+  flex: 1;
 }
-/* A quiet icon button, as in the toolbars: grey, a light plate under the pointer. */
+.hunk-controls > .hunk-text,
+.hunk-detail {
+  padding: var(--space-1) var(--space-3);
+}
 .expand {
-  display: inline-flex;
+  display: flex;
+  flex: 1 1 0;
+  min-width: 0;
   align-items: center;
-  justify-content: center;
-  vertical-align: middle;
-  width: 32px;
-  height: 24px;
-  margin: 2px 0;
-  border-radius: var(--radius-sm);
+  gap: var(--space-2);
   transition: background-color 150ms ease, color 150ms ease;
-  padding: 0;
+  padding: var(--space-1) var(--space-3);
   border: 0;
   background: transparent;
   color: var(--fg-muted);
   font: inherit;
   line-height: 20px;
+  text-align: start;
   cursor: pointer;
+}
+.expand .icon {
+  flex: none;
+}
+.expand + .expand {
+  border-inline-start: 1px solid var(--border);
+}
+.expand:focus-visible {
+  outline-offset: -2px;
 }
 .expand:hover {
   background: var(--counter-bg);
@@ -3110,6 +3139,9 @@ body.selecting-lines * {
     flex-wrap: wrap;
     row-gap: 8px;
     margin-left: auto;
+  }
+  .pull-request-identity {
+    padding-inline: var(--space-3);
   }
   .round-picker {
     min-width: 0;

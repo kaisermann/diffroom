@@ -1,3 +1,5 @@
+import { writeFile } from "node:fs/promises";
+import path from "node:path";
 import type { Page } from "@playwright/test";
 import { expect, test } from "./fixtures.ts";
 
@@ -70,6 +72,40 @@ test("a deleted file shows no note in Whole file", async ({ page, diffroom }) =>
   const deleted = page.locator('section.diff[data-path="src/ui/legacy.css"]');
   await expect(deleted.locator("tr.line").first()).toBeVisible();
   await expect(deleted.locator(".diff-note")).toHaveCount(0);
+});
+
+test("clicking the far edge of a hunk row expands its context", async ({ page, diffroom }) => {
+  await page.goto(`${diffroom.url}code?diff=round&mode=split`);
+  const row = hunks(page).first();
+  const firstLine = file(page).locator('tr.line td.num[data-line-key="new:1"]').first();
+  await expect(row.getByRole("button", { name: "Expand all" })).toBeVisible();
+  await expect(firstLine).toHaveCount(0);
+  const width = await row.evaluate((el) => el.getBoundingClientRect().width);
+  await row.click({ position: { x: width - 12, y: 12 } });
+  await expect(firstLine).toBeVisible();
+});
+
+test("a gap between two hunks has separate controls for each direction", async ({ page, diffroom }) => {
+  const round = path.join(diffroom.dir, "02");
+  await writeFile(path.join(round, "source", FILE), Array.from({ length: 60 }, (_, i) => `// line ${i + 1}\n`).join(""));
+  await writeFile(path.join(round, "diff.patch"), [
+    `diff --git a/${FILE} b/${FILE}`, `--- a/${FILE}`, `+++ b/${FILE}`,
+    "@@ -1 +1 @@", "-// before", "+// line 1",
+    "@@ -60 +60 @@", "-// after", "+// line 60", "",
+  ].join("\n"));
+  await page.goto(`${diffroom.url}code?diff=round`);
+  const row = hunks(page).nth(1);
+  const down = row.getByRole("button", { name: "Expand down" });
+  const up = row.getByRole("button", { name: "Expand up" });
+  const line = (number: number) => file(page).locator(`tr.line[data-line-key="new:${number}"]`);
+  await expect(down).toBeVisible();
+  await expect(up).toBeVisible();
+  await down.press("Enter");
+  await expect(line(2)).toHaveCount(1);
+  await expect(line(59)).toHaveCount(0);
+  await up.click();
+  await expect(line(59)).toHaveCount(1);
+  await expect(row.getByRole("checkbox", { name: "Viewed" })).not.toBeChecked();
 });
 
 test("a failed expand says so in the row that was clicked, and only there", async ({ page, diffroom }) => {

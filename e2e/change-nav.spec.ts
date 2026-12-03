@@ -177,7 +177,7 @@ test("the toolbar counts the changes of collapsed files too", async ({ page, dif
   await openCode(page, diffroom);
   await expect(position(page)).toHaveText("change – of 3");
 
-  await markViewed(page, ORDERS); // one change, now above the reader
+  await markViewed(page, ORDERS);
   await expect(position(page)).toHaveText("change 1 of 3");
   await page.keyboard.press("j");
   await expect(position(page)).toHaveText("change 2 of 3");
@@ -189,6 +189,24 @@ test("the toolbar counts the changes of collapsed files too", async ({ page, dif
   await page.getByRole("button", { name: "Split" }).click();
   await expect(position(page)).toContainText("of 3");
   await expect(page.locator("tr.chg-start")).toHaveCount(3);
+});
+
+test("clicking Viewed keeps the file header in place; v advances to the next file", async ({ page, diffroom }) => {
+  await openCode(page, diffroom);
+  const header = file(page, ORDERS).locator(".diff-header");
+  const top = () => header.evaluate((el) => el.getBoundingClientRect().top);
+  const before = await top();
+  await markViewed(page, ORDERS);
+  expect(Math.abs((await top()) - before)).toBeLessThan(2);
+  await expect(stoppedAt(page)).toHaveAttribute("data-path", ORDERS);
+
+  await viewed(page, ORDERS).uncheck();
+  await page.keyboard.press("j");
+  await expect(current(page)).toHaveAttribute("data-path", ORDERS);
+  await page.keyboard.press("v");
+  await expect(file(page, ORDERS)).toHaveClass(closed);
+  await page.keyboard.press("j");
+  await expect(current(page)).toHaveAttribute("data-path", ROW);
 });
 
 // The whole change of the round: five files with twelve changes, the generated
@@ -394,11 +412,11 @@ test("c at a collapsed file has no change to comment on", async ({ page, diffroo
 test("the keys do nothing behind the note that every file is viewed", async ({ page, diffroom }) => {
   await openCode(page, diffroom);
   await markViewed(page, ROW);
-  await markViewed(page, ORDERS); // the reader is taken to the next file
+  await markViewed(page, ORDERS);
   await expect(page.locator(".celebration")).toBeVisible();
-  await expect(stoppedAt(page)).toHaveAttribute("data-path", ROW);
+  await expect(stoppedAt(page)).toHaveAttribute("data-path", ORDERS);
   await page.keyboard.press("k");
-  await expect(stoppedAt(page)).toHaveAttribute("data-path", ROW);
+  await expect(stoppedAt(page)).toHaveAttribute("data-path", ORDERS);
 });
 
 test("] takes the highlight off the change the reader left", async ({ page, diffroom }) => {

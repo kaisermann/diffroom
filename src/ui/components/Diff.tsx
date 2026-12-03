@@ -1,5 +1,6 @@
 import { For, Show, createEffect, createMemo, createSignal, onCleanup, onMount, untrack, type JSX } from "solid-js";
 import { createStore } from "solid-js/store";
+import { Dynamic } from "solid-js/web";
 import { A } from "@solidjs/router";
 import { EXPAND_STEP, layoutSlots, sections, windowsOf, type Extensions, type Slot } from "../../core/expand.ts";
 import { useReview } from "../review.tsx";
@@ -557,7 +558,7 @@ function UnifiedTable(props: { file: DiffFile; blocks: Block[]; expansion: Expan
       <Chunks chunks={chunks()} class="unified" commentable={lc.canComment()} cols={UNIFIED_COLS}>
             {(row) =>
               row.kind === "header" ? (
-                <HunkRow header={row} expansion={props.expansion} marks={props.marks} numCols={2} cols={4} />
+                <HunkRow header={row} expansion={props.expansion} marks={props.marks} />
               ) : (
                 <>
                   <tr
@@ -609,7 +610,7 @@ function SplitTable(props: { file: DiffFile; blocks: Block[]; expansion: Expansi
       <Chunks chunks={chunks()} class="split" commentable={lc.canComment()} cols={SPLIT_COLS}>
             {(row) =>
               row.kind === "header" ? (
-                <HunkRow header={row} expansion={props.expansion} marks={props.marks} numCols={1} cols={4} />
+                <HunkRow header={row} expansion={props.expansion} marks={props.marks} />
               ) : (
                 <>
                   <tr class="line" classList={{ chg: changed(row), "chg-start": starts().has(row), viewed: viewed(row) }}>
@@ -927,8 +928,17 @@ function InlineCard(props: {
  * A section header: `@@` line numbers, expand buttons for the hidden lines
  * above it (below, for the trailing row) and "Viewed" for its changed lines.
  */
-function HunkRow(props: { header: HeaderBlock; expansion: Expansion; marks: Marks; numCols: number; cols: number }) {
-  const h = () => props.header.hunk;
+function HunkRow(props: { header: HeaderBlock; expansion: Expansion; marks: Marks }) {
+  const text = () => {
+    const hunk = props.header.hunk;
+    return hunk && `@@ -${hunk.oldStart},${hunk.oldLines} +${hunk.newStart},${hunk.newLines} @@ ${hunk.header}`;
+  };
+  const both = () => !props.header.all && props.header.down && props.header.up;
+  const primary = () => {
+    if (props.header.all) return { direction: "all", title: "Expand all", Icon: ExpandAllIcon } as const;
+    if (props.header.up) return { direction: "up", title: "Expand up", Icon: ExpandUpIcon } as const;
+    if (props.header.down) return { direction: "down", title: "Expand down", Icon: ExpandDownIcon } as const;
+  };
   const expand = (direction: "up" | "down" | "all") => props.expansion.expand(props.header.target, direction);
   /** A failed expand from this row's arrows. */
   const failed = () => {
@@ -940,40 +950,34 @@ function HunkRow(props: { header: HeaderBlock; expansion: Expansion; marks: Mark
   const all = () => marked() === changed().length;
   return (
     <tr class="hunk">
-      <td class="hunk-expand" colSpan={props.numCols}>
-        <Show when={!props.header.all} fallback={<ExpandButton title="Expand all" icon={<ExpandAllIcon />} onClick={() => expand("all")} />}>
-          <Show when={props.header.down}>
-            <ExpandButton title="Expand down" icon={<ExpandDownIcon />} onClick={() => expand("down")} />
+      <td colSpan={4}>
+        <div class="hunk-controls">
+          <Show when={both()}>
+            <ExpandButton title="Expand down" icon={<ExpandDownIcon />} onClick={() => expand("down")}>Expand down</ExpandButton>
           </Show>
-          <Show when={props.header.up}>
-            <ExpandButton title="Expand up" icon={<ExpandUpIcon />} onClick={() => expand("up")} />
+          <Show when={primary()} fallback={<span class="hunk-text">{text()}</span>}>
+            {(action) => (
+              <ExpandButton title={action().title} icon={<Dynamic component={action().Icon} />} onClick={() => expand(action().direction)}>
+                <Show when={both() || !text()}>{action().title}</Show>
+                <Show when={!both() && text()}>{(value) => <span class="hunk-text">{value()}</span>}</Show>
+              </ExpandButton>
+            )}
           </Show>
-        </Show>
-      </td>
-      <td colSpan={props.cols - props.numCols}>
-        <Show when={props.marks.canMarkHunk() && changed().length > 0}>
-          <label class="viewed-toggle hunk-viewed" classList={{ checked: all() }} title="Mark the changes of this hunk as viewed. They stay marked wherever the file is shown">
-            <input
-              type="checkbox"
-              checked={all()}
-              // Part of the hunk was viewed elsewhere, as a shorter snippet.
-              ref={(el) => createEffect(() => (el.indeterminate = marked() > 0 && !all()))}
-              onChange={(e) => props.marks.set(changed(), e.currentTarget.checked)}
-            />
-            Viewed
-          </label>
-        </Show>
-        <Show when={h()}>
-          {(hunk) => {
-            const text = () => `@@ -${hunk().oldStart},${hunk().oldLines} +${hunk().newStart},${hunk().newLines} @@ ${hunk().header}`;
-            return (
-              <span class="hunk-text" title={text()}>
-                {text()}
-              </span>
-            );
-          }}
-        </Show>
-        <Show when={failed()}>{(e) => <span class="error"> {e().message}</span>}</Show>
+          <Show when={props.marks.canMarkHunk() && changed().length > 0}>
+            <label class="viewed-toggle hunk-viewed" classList={{ checked: all() }} title="Mark the changes of this hunk as viewed. They stay marked wherever the file is shown">
+              <input
+                type="checkbox"
+                checked={all()}
+                // Part of the hunk was viewed elsewhere, as a shorter snippet.
+                ref={(el) => createEffect(() => (el.indeterminate = marked() > 0 && !all()))}
+                onChange={(e) => props.marks.set(changed(), e.currentTarget.checked)}
+              />
+              Viewed
+            </label>
+          </Show>
+        </div>
+        <Show when={both() && text()}>{(value) => <div class="hunk-text hunk-detail">{value()}</div>}</Show>
+        <Show when={failed()}>{(e) => <div class="error hunk-detail">{e().message}</div>}</Show>
       </td>
     </tr>
   );
@@ -990,7 +994,7 @@ function reveal(file: Element | null) {
   setTimeout(() => file.classList.remove("revealing"), 1000);
 }
 
-function ExpandButton(props: { title: string; icon: JSX.Element; onClick: () => void }) {
+function ExpandButton(props: { title: string; icon: JSX.Element; onClick: () => void; children: JSX.Element }) {
   return (
     <button
       class="expand"
@@ -1002,6 +1006,7 @@ function ExpandButton(props: { title: string; icon: JSX.Element; onClick: () => 
       }}
     >
       {props.icon}
+      {props.children}
     </button>
   );
 }

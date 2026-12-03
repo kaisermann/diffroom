@@ -1,4 +1,4 @@
-import { For, Show, createEffect, type JSX } from "solid-js";
+import { For, Show, createEffect, createMemo, type JSX } from "solid-js";
 import { A, useLocation, useNavigate, useSearchParams } from "@solidjs/router";
 import { ReviewProvider, useReview } from "./review.tsx";
 import { CommentsProvider, useComments } from "./comments.tsx";
@@ -33,6 +33,7 @@ function Layout(props: { children?: JSX.Element }) {
   const progress = useProgress();
   const location = useLocation();
   const [params] = useSearchParams<{ diff?: string }>();
+  const pullRequest = createMemo(() => pullRequestIdentity(review()?.subject));
   const fullFileCount = () => {
     const r = review();
     return r?.round.kind === "incremental" ? r.fullDiff?.length : r?.diff.length;
@@ -40,7 +41,9 @@ function Layout(props: { children?: JSX.Element }) {
   // The browser tab shows review progress while it is in the background.
   createEffect(() => {
     const p = progress();
-    document.title = p ? `[${p.done}/${p.total}${p.stopped ? " stopped" : ""}] ${TITLE}` : TITLE;
+    const pr = pullRequest();
+    const title = pr ? `${pr.label} · ${TITLE}` : TITLE;
+    document.title = p ? `[${p.done}/${p.total}${p.stopped ? " stopped" : ""}] ${title}` : title;
   });
   return (
     <>
@@ -133,6 +136,14 @@ function Layout(props: { children?: JSX.Element }) {
           </div>
         </Show>
       </div>
+      <Show when={pullRequest()}>
+        {(pr) => (
+          <div class="pull-request-identity">
+            <a href={pr().url} target="_blank" rel="noreferrer">{pr().label}</a>
+            <span>{pr().title}</span>
+          </div>
+        )}
+      </Show>
       <Show when={!review.isLatest() && review()}>
         {(r) => (
           <div class="banner">
@@ -182,6 +193,22 @@ function Layout(props: { children?: JSX.Element }) {
 }
 
 const TITLE = "Diffroom";
+
+/**
+ * Reads the GitHub identity from the subject saved by `diffroom pr` and the
+ * PR review skills. Other reviews have free-form subjects.
+ */
+function pullRequestIdentity(subject?: string) {
+  const parts = subject?.match(/^([a-z0-9-]+)\/([a-z0-9_.-]+)#([1-9]\d*): (.+)$/i);
+  if (!parts) return undefined;
+  const [, owner, repo, number, title] = parts;
+  if (repo === "." || repo === "..") return undefined;
+  return {
+    label: `${owner}/${repo} #${number}`,
+    url: `https://github.com/${owner}/${repo}/pull/${number}`,
+    title,
+  };
+}
 
 const AGENT_STATUS: Record<AgentState, { label: string; title: string }> = {
   working: { label: "agent working", title: "The agent is active." },

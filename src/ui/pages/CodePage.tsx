@@ -253,15 +253,17 @@ export function CodePage() {
     if (value && !wasAll && viewedCount() === allFiles().length) setCelebrate(true);
   };
 
-  /**
-   * Viewed from the file's own header or the `v` key: the reader is in that
-   * file, so after it collapses they continue with the next one.
-   */
-  const toggleViewed = (file: DiffFile) => {
+  /** Toggles Viewed in place; the `v` shortcut also advances to the next file. */
+  const toggleViewed = (file: DiffFile, advance = false) => {
     const value = !viewed.isViewed(file);
-    const next = after(file)[0];
-    markViewed([file], value, "file");
-    nav.showFile(value && next ? next.path : file.path);
+    if (advance) {
+      const next = after(file)[0];
+      markViewed([file], value, "file");
+      nav.showFile(value && next ? next.path : file.path);
+    } else {
+      nav.stay(() => markViewed([file], value, "file"));
+      if (value) nav.closedFile(file.path);
+    }
     track();
   };
 
@@ -357,7 +359,7 @@ export function CodePage() {
     u: nextUnviewed,
     v: () => {
       const file = fileByPath(nav.currentFile());
-      if (file) toggleViewed(file);
+      if (file) toggleViewed(file, true);
     },
     x: () => {
       const file = fileByPath(nav.currentFile());

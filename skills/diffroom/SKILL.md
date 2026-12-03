@@ -29,7 +29,7 @@ Otherwise turn the request into a target (a stable name for what is reviewed), a
 | this branch | `branch-<name>` | `MAIN` (the CLI takes `main`, or `master` where there is no `main`) | `HEAD` | `branch <name>` |
 | last N commits | `last-N-commits` | `HEAD~N` | `HEAD` | `last N commits` |
 | commit X | `commit-X` | `X~1` | `X` | `commit X: <first line of its message>` |
-| this PR, PR N | `pr-N` | `origin/<baseRefName>` | `<headRefOid>` | `PR #N: <title>` |
+| this PR, PR N | `pr-N` | `origin/<baseRefName>` | `<headRefOid>` | `<owner>/<repo>#N: <title>` |
 
 Add `--branch <headRefName>` for a PR, so the review shows the decisions logged on the PR's branch, if any were logged in this checkout.
 
@@ -39,7 +39,7 @@ ${CLAUDE_PLUGIN_ROOT}/bin/diffroom start "uncommitted changes" --target uncommit
 
 The branch name is the checked-out one; when you do not know it, put `git branch --show-current` into the same command (`b=$(git branch --show-current); ... --target "branch-$b"`), not into a command of its own.
 
-For a PR, first `gh pr view [N] --json number,title,baseRefName,headRefName,headRefOid`, then `git fetch origin <baseRefName> pull/N/head` so both commits exist locally.
+For a PR, first `gh pr view [N] --json number,title,url,baseRefName,headRefName,headRefOid`. Take the owner and repository from the PR URL. Then `git fetch origin <baseRefName> pull/N/head` so both commits exist locally.
 
 Anything else that is a valid `git diff` argument (staged changes: `--cached`) is piped instead; such a review always covers the whole change:
 
