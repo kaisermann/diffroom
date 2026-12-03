@@ -11,7 +11,7 @@ mex overview impact --review "$target" --round "$round" --source "$source" < imp
 
 Name what changed in this round. Set exactly one of `nodes` (a concept map), `mermaid` (one diagram), or `sections` (a notebook). Use `other` for changes worth mentioning outside the main explanation.
 
-Use up to four `nodes` with short notes. Every changed node needs a `file` from `diff.patch`: use the new path for a rename and the old path for a deletion. Home lists files the map doesn't cover under **Files outside the map**.
+Use up to four `nodes` with short notes. Every changed node needs a `file` from `diff.patch`: use the new path for a rename and the old path for a deletion. Changes has the complete file list.
 
 ```json
 {
@@ -50,7 +50,7 @@ Use one to six `sections` in reading order. Add an `intro` if the title needs on
 - `example`: write a short `prompt` and two to five `cases` with distinct labels. Home selects the first case. Give each case a `result`, one to six `steps`, and evidence `files` from the patch. Home shows these examples without running the code.
 - `pending`: reserve a section by title. Fill it in place when ready, or remove it if no longer needed.
 
-Open the review before writing so the reviewer can use Changes. If the notebook will take time, publish the outline first. Have one writer save the full notebook as each section is ready. Home shows which sections are pending and marks new content with a **New** badge.
+Open the review before writing so the reviewer can use Changes. `--full-review` starts Home with a draft when there is no saved report. Replace that placeholder with the opening and publish sections while the rest of the review is still being written. For a Home-only request, publish the outline if the notebook will take time. Have one writer save the full notebook as each section is ready. Home shows pending sections and marks new content with a **New** badge.
 
 If a save would overwrite published content, read `map.json` and keep that content on retry. Use `--replace` only to replace it on purpose. If the source no longer matches, read the round again before rewriting.
 

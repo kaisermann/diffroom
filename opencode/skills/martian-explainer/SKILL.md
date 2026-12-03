@@ -15,7 +15,9 @@ On Home, say what the change lets someone do and show a small worked example. In
 
 Use `mex` from PATH. If `MEX_BIN` is set, use `"$MEX_BIN"` in place of `mex` in every command. If neither is available, see [local installation](https://github.com/kaisermann/martian-explainer#local-installation).
 
-For a GitHub pull request (PR), run `mex pr '<url>' --no-open`. If you only have a PR number, run `gh pr view <number> --json url --jq .url` in that repository. Add `--explain` only if the user asks for written explanations.
+Treat **full review** or **full explanation** as a request for Changes, Review, Home, and Impact. Pass `--full-review` and publish all three reports. `--full` only changes which Git revisions a local review compares.
+
+For a GitHub pull request (PR), run `mex pr '<url>' --no-open`. If you only have a PR number, run `gh pr view <number> --json url --jq .url` in that repository. Use `--explain` when the user asks only for written explanations.
 
 For a local diff, choose the revisions and run `mex start` in the checkout you want to review:
 
@@ -26,15 +28,17 @@ For a local diff, choose the revisions and run `mex start` in the checkout you w
 | Last N commits | `HEAD~N` | `HEAD` |
 | Commit X | `X~1` | `X` |
 
-Run `mex start "<subject>" --target <stable-name> --base <base> --head <head> --diff-only --serve --no-open`. If the user didn't specify a diff, try uncommitted changes first, then the current branch. Omit `--diff-only` for written explanations.
+Run `mex start "<subject>" --target <stable-name> --base <base> --head <head> --diff-only --serve --no-open`. If the user didn't specify a diff, try uncommitted changes first, then the current branch. Replace `--diff-only` with `--full-review` for a full review, or omit it for written explanations only.
 
 Open the **Review UI** URL in OpenCode's browser. Check that the page loads and share the link. Keep the **Review target** as `$target`. For `mex start`, use the parent of **Review directory**. Pass `--review "$target"` to every follow-up command.
+
+If `mex` prints **Requested outputs: Review, Home, Impact**, start with [Home](#write-home-or-impact). Publish its opening and first useful section before finishing Review. Save each remaining section when ready. Trace Impact in the user's workspace. Before waiting for comments, check that all three tabs have content and tell the user if a report is missing or a search couldn't run.
 
 ## Write the requested explanations
 
 Read [how to show a change](references/visual-explanations.md) before writing an explanation, including a detailed reply.
 
-For the Review tab, skip explanations if the round is unchanged or diff-only. If `mex` prints **Prompt file**, keep **Publication source** as `$source` and the round number as `$round`. Read the prompt, `diff.patch`, and `previous.md` if present. Save each explanation (called an *aspect* by `mex`) in order by piping it to `mex aspect NN --review "$target" --round "$round" --source "$source"`. Fix errors and retry. If the source no longer matches, read the round again before rewriting.
+If `mex` prints **Prompt file**, write the listed explanations. Keep **Publication source** as `$source` and the round number as `$round`. Read the prompt, `diff.patch`, and `previous.md` if present. Save each explanation (called an *aspect* by `mex`) by piping it to `mex aspect NN --review "$target" --round "$round" --source "$source"`. Fix errors and retry. If the source no longer matches, read the round again before rewriting.
 
 ## Write Home or Impact
 

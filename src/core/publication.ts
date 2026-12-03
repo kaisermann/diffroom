@@ -59,14 +59,22 @@ export function publishArtifact(
   sourceId: string,
   target: string,
   content: string,
-  beforeReplace?: () => void,
+  options: { beforeReplace?: () => void; createOnly?: boolean } = {},
 ): void {
   const temporary = path.join(dir, `.${path.basename(target)}-${randomUUID()}.tmp`);
   writeFileSync(temporary, content, { flag: "wx" });
   try {
     publicationPatch(dir, sourceId);
-    beforeReplace?.();
-    renameSync(temporary, target);
+    options.beforeReplace?.();
+    if (options.createOnly) {
+      try {
+        linkSync(temporary, target);
+      } catch (error) {
+        if ((error as NodeJS.ErrnoException).code !== "EEXIST") throw error;
+      }
+    } else {
+      renameSync(temporary, target);
+    }
   } finally {
     removeTemporary(temporary);
   }

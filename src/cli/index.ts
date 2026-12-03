@@ -10,7 +10,7 @@ import { fileURLToPath } from "node:url";
 import { REVIEWS_DIR, aspectSpecs, currentTarget, listRounds, roundInfo, startReview, type StartResult } from "../core/review.ts";
 import { checkAspect } from "../core/aspect.ts";
 import { parseDiff } from "../core/diff.ts";
-import { checkOverview, publishMap, type Overview } from "../core/overview.ts";
+import { checkOverview, prepareHome, publishMap, type Overview } from "../core/overview.ts";
 import { issueSource, patchHash, publicationPatch, publishArtifact } from "../core/publication.ts";
 import { formatThreads, readThreadsFile } from "../core/threads.ts";
 import { MAIN, WORKTREE } from "../core/git.ts";
@@ -19,13 +19,15 @@ import { findAgentPid } from "../server/agentWatch.ts";
 import { fetchPullRequest } from "./pullRequest.ts";
 
 const USAGE = `Usage:
-  mex pr <url> [--explain] [--no-open]       open a GitHub pull request in Changes; no checkout needed
+  mex pr <url> [--explain | --full-review] [--no-open]
+                                            open a GitHub pull request in Changes; no checkout needed
   mex --version                            print the installed build revision
-  mex start "<subject>" --target <name> --base <rev|${MAIN}> --head <rev|${WORKTREE}> [--full] [--fresh] [--diff-only] [--branch <name>]
+  mex start "<subject>" --target <name> --base <rev|${MAIN}> --head <rev|${WORKTREE}> [--full] [--fresh] [--diff-only | --full-review] [--branch <name>]
                                             start a round of the review of <name>: the whole change, or the changes
                                             since the previous round when there is one (--full: the whole change anyway);
                                             --diff-only: a round without aspects, only the diff to read and ask about;
                                             --base ${MAIN}: main, or master where there is no main
+  --full-review                            request Review, Home, and workspace Impact; does not change the Git comparison
   mex start ... --serve [--agent <claude|codex>] [--no-open]
                                             then open the review as \`mex serve\` does, in the same command
   git diff ... | mex start "<subject>"      start a round from a diff on stdin (always reviews the whole change)
@@ -102,17 +104,17 @@ async function pullRequest(args: string[]) {
     args,
     allowNegative: true,
     allowPositionals: true,
-    options: { explain: { type: "boolean" }, open: { type: "boolean", default: true } },
+    options: { explain: { type: "boolean" }, "full-review": { type: "boolean" }, open: { type: "boolean", default: true } },
   });
-  if (positionals.length !== 1) fail("Usage: mex pr <url> [--explain] [--no-open]");
+  if (positionals.length !== 1) fail("Usage: mex pr <url> [--explain | --full-review] [--no-open]");
   const pr = await fetchPullRequest(positionals[0]).catch((err) => fail(`mex pr: ${err.message}`));
   const result = await startReview({
     ...pr,
     aspectsFile: defaultPrompt(pr.projectDir, "aspects.md"),
     followupFile: defaultPrompt(pr.projectDir, "aspects-followup.md"),
-    diffOnly: !values.explain,
+    diffOnly: !values.explain && !values["full-review"],
   }).catch((err) => fail(`mex pr: ${err.message}`));
-  describeStart(result);
+  describeStart(result, values["full-review"]);
   const targetDir = path.dirname(result.dir);
   console.log(`Review target: ${targetDir}`);
   process.stdout.write("Review UI: ");
@@ -130,6 +132,7 @@ async function start(args: string[]) {
       reuse: { type: "boolean", default: false },
       clear: { type: "boolean", default: false },
       full: { type: "boolean", default: false },
+      "full-review": { type: "boolean", default: false },
       fresh: { type: "boolean", default: false },
       "diff-only": { type: "boolean", default: false },
       target: { type: "string" },
@@ -143,6 +146,7 @@ async function start(args: string[]) {
   });
   const subject = positionals.join(" ").trim();
   if (!subject && !values.reuse) fail("mex start: subject is required");
+  if (values["full-review"] && values["diff-only"]) fail("mex start: choose --full-review or --diff-only");
   if (values.reuse && values["diff-only"]) fail("mex start: --reuse is for writing aspects, it does not go with --diff-only");
   // Checked before the round is made: a round that is then not opened would be reported as unchanged on the next try.
   if (values.agent && !AGENTS[values.agent]) fail(`mex start: --agent is one of ${Object.keys(AGENTS).join(", ")}`);
@@ -168,19 +172,29 @@ async function start(args: string[]) {
     branch: values.branch,
     clear: values.clear,
   }).catch((err) => fail(`mex start: ${err.message}`));
-  describeStart(result);
+  describeStart(result, values["full-review"]);
   if (!values.serve) return;
   // The URL comes last, so it is the line the agent reports to the user.
   process.stdout.write("Review UI: ");
-  await serve(["--review", path.dirname(result.dir), ...(values.agent ? ["--agent", values.agent] : []), ...(values.open ? [] : ["--no-open"])]);
+  await serve(["--review", path.dirname(result.dir), ...(values.agent ? ["--agent", values.agent] : []), ...(values.open ? [] : ["--no-open"])], values["full-review"]);
 }
 
 /** What `mex start` made, for the agent: the kind of round and what there is to write. */
-function describeStart(result: StartResult) {
+function describeStart(result: StartResult, fullReview = false) {
   const { dir, round } = result;
+  const source = issueSource(dir);
   console.log(`Review directory: ${dir}`);
-  console.log(`Publication source: ${issueSource(dir)}`);
+  console.log(`Publication source: ${source}`);
+  if (fullReview) {
+    prepareHome(dir, source, round.subject);
+    console.log("Requested outputs: Review, Home, Impact");
+  }
   if (result.unchanged) {
+    if (fullReview) {
+      console.log(`Unchanged: using round ${round.id} and keeping its discussion.`);
+      describeAspects(result, result.aspects.filter(({ file }) => !existsSync(path.join(dir, "aspects", file))));
+      return;
+    }
     console.log(`Unchanged: nothing changed since round ${round.id}. Do not write aspects; opened again (\`--serve\` here, or \`mex serve\`), it comes back with its discussion.`);
     return;
   }
@@ -205,9 +219,14 @@ function describeStart(result: StartResult) {
     console.log("Diff only: this round has no aspects. Write nothing; once it is open (`--serve` here, or `mex serve`), wait for comments.");
     return;
   }
-  console.log(`Prompt file: ${result.aspectsFile}`);
+  describeAspects(result, result.aspects);
+}
+
+function describeAspects(result: StartResult, aspects: StartResult["aspects"]) {
+  if (!aspects.length) return;
+  console.log(`Prompt file: ${path.join(result.dir, "aspects.md")}`);
   console.log("Aspects to write, each saved with `mex aspect NN --review <target> --round NN --source <id>`:");
-  for (const a of result.aspects) console.log(`  ${a.file}  # ${a.question}`);
+  for (const a of aspects) console.log(`  ${a.file}  # ${a.question}`);
 }
 
 function defaultPrompt(projectDir: string, name: string): string {

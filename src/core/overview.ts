@@ -4,7 +4,7 @@ import { isDeepStrictEqual } from "node:util";
 import path from "node:path";
 import { isMermaidSource } from "./mermaid.ts";
 import { isImpactReport, type ImpactReport } from "./impact.ts";
-import { publishArtifact, readOptional, removeTemporary } from "./publication.ts";
+import { patchHash, publicationPatch, publishArtifact, readOptional, removeTemporary } from "./publication.ts";
 
 /** A concept in the change. Arrows connect only adjacent concepts. */
 export type MapNode = {
@@ -42,6 +42,13 @@ export type ChangeMap = {
   | { mermaid: MapDiagram }
   | { intro?: string; sections: NotebookSection[] }
 );
+
+/** Shows that Home was requested before the agent has written the notebook. */
+export function prepareHome(dir: string, sourceId: string, subject: string): void {
+  const content: ChangeMap = { title: subject, sections: [{ kind: "pending", title: "What changed" }] };
+  const patch = patchHash(publicationPatch(dir, sourceId));
+  publishArtifact(dir, sourceId, path.join(dir, "map.json"), JSON.stringify({ patch, content }), { createOnly: true });
+}
 
 /** Whether a saved report is available for the exact patch being viewed. */
 export type Overview<T> =
@@ -138,12 +145,14 @@ export function publishMap(
     throw new Error(`another Home publication holds ${lock}; retry after it finishes`);
   }
   try {
-    publishArtifact(dir, sourceId, target, source, () => {
-      if (replace) return;
-      const previous = checkOverview("map", readOptional(target) ?? "", hash, files);
-      if (previous.status === "ready" && !keepsPublishedMap(previous.content, next)) {
-        throw new Error("Home publication would replace completed content; reload and keep it, or use --replace to replace it");
-      }
+    publishArtifact(dir, sourceId, target, source, {
+      beforeReplace() {
+        if (replace) return;
+        const previous = checkOverview("map", readOptional(target) ?? "", hash, files);
+        if (previous.status === "ready" && !keepsPublishedMap(previous.content, next)) {
+          throw new Error("Home publication would replace completed content; reload and keep it, or use --replace to replace it");
+        }
+      },
     });
   } finally {
     removeTemporary(lock);

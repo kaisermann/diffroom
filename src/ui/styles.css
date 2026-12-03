@@ -645,10 +645,6 @@ code {
 .overview-panel li + li {
   margin-block-start: var(--space-2);
 }
-.overview-footprint summary {
-  min-block-size: 24px;
-  cursor: pointer;
-}
 .overview-panel ul + h2 {
   margin-block-start: var(--space-4);
 }
