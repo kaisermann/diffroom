@@ -1,8 +1,7 @@
-import { For, Show, createMemo, createSignal, createUniqueId } from "solid-js";
+import { For, Show, createSignal, createUniqueId } from "solid-js";
 import { A } from "@solidjs/router";
 import type { ChangeMap, MapNode, NotebookSection } from "../../core/overview.ts";
-import type { DiffFile, RoundInfo } from "../../core/types.ts";
-import { buildTree, treeFiles } from "../components/FileTree.tsx";
+import type { RoundInfo } from "../../core/types.ts";
 import { MermaidDiagram } from "../components/MermaidDiagram.tsx";
 import { useSelectedReview } from "../review.tsx";
 import { changesLink } from "../reportEvidence.ts";
@@ -25,12 +24,6 @@ export function HomePage() {
           const value = content();
           return value && "sections" in value ? value : undefined;
         };
-        const outside = createMemo(() => {
-          const value = content();
-          if (!value) return [];
-          const covered = new Set([...mapFiles(value), ...(value.other ?? []).map((other) => other.file)]);
-          return data().diff.filter((file) => !covered.has(file.path));
-        });
         return (
           <div class="overview-page" classList={{ "notebook-page": !!notebook() }}>
             <header class="overview-header">
@@ -41,7 +34,7 @@ export function HomePage() {
               <Show when={notebook()?.intro}>{(intro) => <p class="notebook-intro">{intro()}</p>}</Show>
               <A href={changesLink(data().round)}>View {fileCount(data().diff.length)} in Changes</A>
               <Show when={notebook()?.sections.some((section) => section.kind === "pending")}>
-                <p class="notebook-draft muted">Draft · Sections will appear here as they’re ready.</p>
+                <p role="status" class="notebook-draft muted">Draft · Sections will appear here as they’re ready.</p>
               </Show>
             </header>
             <Show when={content()}>
@@ -57,14 +50,6 @@ export function HomePage() {
                 <p>Ask your review agent to map what changed or show an example for this round.</p>
               </section>
             </Show>
-            <Show when={outside().length > 0}>
-              <section class="overview-panel">
-                <details>
-                  <summary>Files outside the map <span class="muted">· {fileCount(outside().length)}</span></summary>
-                  <Footprint files={outside()} round={data().round} />
-                </details>
-              </section>
-            </Show>
           </div>
         );
       }}
@@ -78,23 +63,6 @@ const homeStatus = {
   stale: "The saved notebook describes an earlier patch",
   invalid: "The saved notebook could not be read",
 };
-
-function conceptFiles(nodes: MapNode[]): string[] {
-  return nodes.flatMap((node) => node.file ? [node.file] : []);
-}
-
-function mapFiles(map: ChangeMap) {
-  if ("sections" in map) {
-    return map.sections.flatMap((section) => {
-      if (section.kind === "concept-map") return conceptFiles(section.nodes);
-      if (section.kind === "diagram") return section.mermaid.files;
-      if (section.kind === "example") return section.cases.flatMap((choice) => choice.files);
-      return [];
-    });
-  }
-  if ("mermaid" in map) return map.mermaid.files;
-  return conceptFiles(map.nodes);
-}
 
 function EvidenceLinks(props: { files: string[]; round: RoundInfo }) {
   return (
@@ -248,35 +216,5 @@ function ConceptMap(props: { nodes: MapNode[]; round: RoundInfo }) {
         )}
       </For>
     </div>
-  );
-}
-
-function Footprint(props: { files: DiffFile[]; round: RoundInfo }) {
-  const tree = createMemo(() => buildTree(props.files));
-  return (
-    <Show when={tree().length > 0} fallback={<p class="muted">No changed files in this round.</p>}>
-      <ul class="overview-footprint">
-        <For each={tree()}>
-          {(node) => {
-            if (node.kind === "file") {
-              return <li><A href={changesLink(props.round, node.file.path)}>{node.name}</A></li>;
-            }
-            const files = treeFiles(node.children);
-            return (
-              <li>
-                <details>
-                  <summary><code>{node.name}</code> <span class="muted">{fileCount(files.length)}</span></summary>
-                  <ul>
-                    <For each={files}>
-                      {(file) => <li><A href={changesLink(props.round, file.path)}>{file.path.slice(node.path.length + 1)}</A></li>}
-                    </For>
-                  </ul>
-                </details>
-              </li>
-            );
-          }}
-        </For>
-      </ul>
-    </Show>
   );
 }

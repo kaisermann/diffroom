@@ -151,11 +151,8 @@ test("a Mermaid sequence replaces the concept map, with evidence links even if r
   await expect(page.getByRole("heading", { name: "Order row" })).toHaveCount(0);
   const evidence = page.getByRole("link", { name: "src/api/orders.ts patch" });
   await expect(evidence).toHaveAttribute("href", "/code?round=02&diff=round#file-src:2Fapi:2Forders.ts");
-  const outside = page.locator("summary").filter({ hasText: "Files outside the map" });
-  await expect(outside).toBeVisible();
-  await expect(page.locator(".overview-footprint")).toBeHidden();
-  await outside.click();
-  await expect(page.locator(".overview-footprint")).toBeVisible();
+  await expect(page.getByText("Files outside the map")).toHaveCount(0);
+  await expect(page.getByRole("link", { name: "View 2 files in Changes" })).toBeVisible();
 
   expect(write("flowchart TD\n%%{init: {'securityLevel':'loose'}}%%\nA --> B").status).toBe(1);
   expect(write("sequenceDiagram\nthis is not a sequence").status).toBe(0);
