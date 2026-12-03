@@ -8,12 +8,12 @@
     {
       "name": "diffroom",
       "description": "Diffroom: review code changes by aspects in a local web UI",
-      "source": { "source": "github", "repo": "kaisermann/diffroom", "ref": "plugin" }
+      "source": { "source": "github", "repo": "kaisermann/diffroom", "ref": "plugin-v0.2.0" }
     },
     {
       "name": "diffroom-breadcrumbs",
       "description": "Alpha: log the decisions behind a change for the diffroom Decisions page. Install it only per project (--scope project or --scope local): installed for your user it runs in every project and session, untested.",
-      "source": { "source": "git-subdir", "url": "kaisermann/diffroom", "path": "plugins/breadcrumbs", "ref": "plugin" }
+      "source": { "source": "git-subdir", "url": "kaisermann/diffroom", "path": "plugins/breadcrumbs", "ref": "plugin-v0.2.0" }
     }
   ]
 }

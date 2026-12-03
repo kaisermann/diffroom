@@ -61,7 +61,25 @@ Use `--full` with `diffroom start` to review the whole change in a new round. `-
 
 ## Use Claude Code or Codex
 
-Build the plugin from this checkout:
+In Claude Code:
+
+```text
+/plugin marketplace add kaisermann/diffroom
+/plugin install diffroom@diffroom
+```
+
+Run `/diffroom uncommitted changes` or `/diffroom this branch`. To log implementation decisions for a project, install `diffroom-breadcrumbs@diffroom` with `--scope local`. The **Decisions** tab appears once there are logged decisions.
+
+For Codex, install from the built plugin tag:
+
+```sh
+codex plugin marketplace add kaisermann/diffroom --ref plugin-v0.2.0
+codex plugin add diffroom@diffroom
+```
+
+In Codex, use `$diffroom:diffroom` with the changes to review.
+
+To try a plugin build from your checkout:
 
 ```sh
 corepack enable
@@ -69,8 +87,8 @@ pnpm install --frozen-lockfile
 pnpm run build
 ```
 
-- **Claude Code:** start `claude --plugin-dir /absolute/path/to/diffroom` from the repository you want to review. Run `/diffroom uncommitted changes` or `/diffroom this branch`. Load `plugins/breadcrumbs` as a second plugin directory if you want to record implementation decisions for that project. The **Decisions** tab appears once there are logged decisions.
-- **Codex:** run `codex plugin marketplace add "$PWD"` from the built Diffroom checkout, then `codex plugin add diffroom@diffroom`. In Codex, invoke `$diffroom:diffroom` with the changes to review.
+- **Claude Code:** start `claude --plugin-dir /absolute/path/to/diffroom` from the repository you want to review. You can also load `plugins/breadcrumbs` as a second plugin directory.
+- **Codex:** run `codex plugin marketplace add "$PWD"` from the built Diffroom checkout, then `codex plugin add diffroom@diffroom`.
 
 ## Customize and develop
 
