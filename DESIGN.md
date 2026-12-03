@@ -49,7 +49,7 @@ lightened in `src/core/syntaxColors.ts`; check them again if the line background
 
 ## Typography
 
-Geist Sans for UI, Geist Mono for code, bundled in `src/ui/fonts` (mex runs on localhost and must not need a
+Geist Sans for UI, Geist Mono for code, bundled in `src/ui/fonts` (diffroom runs on localhost and must not need a
 font CDN). Sizes follow Geist's scale:
 
 | Size / line | Use |

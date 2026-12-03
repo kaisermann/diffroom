@@ -4,7 +4,7 @@ import { renderMarkdown } from "../core/aspect.ts";
 import { applyChangeEdits, hideChanges, readThreadsFile, splitChanges, THREADS_FILE, type ThreadsFile } from "../core/threads.ts";
 import type { AgentEvent, Anchor, CommentEvent, Draft, Message, PendingReviewComment, Thread, ThreadsState } from "../core/types.ts";
 
-/** How long after its last `mex wait` the agent still counts as connected. */
+/** How long after its last `diffroom wait` the agent still counts as connected. */
 const AGENT_CONNECTED_MS = 90_000;
 
 /** The UI hears about an answer being written at most this often. */
@@ -12,7 +12,7 @@ const DRAFT_INTERVAL_MS = 80;
 
 /**
  * The comment threads of one round plus the queue of events for the agent.
- * The UI adds user messages, `mex wait` drains the queue, `mex answer` adds
+ * The UI adds user messages, `diffroom wait` drains the queue, `diffroom answer` adds
  * agent messages. Threads are saved to the round's `threads.json` on every
  * change and loaded from it on start; questions left without an answer are
  * queued for the agent again.
@@ -77,7 +77,7 @@ export class Comments {
     this.changed();
   }
 
-  /** The answerer could not answer `event` because of `reason`: the agent's `mex wait` gets it. */
+  /** The answerer could not answer `event` because of `reason`: the agent's `diffroom wait` gets it. */
   handBack(event: CommentEvent, reason: string) {
     this.unstreamed.set(event.id, reason);
     this.drafts.set(event.id, { text: "" });
@@ -87,7 +87,7 @@ export class Comments {
     this.changed();
   }
 
-  /** The answerer gave up because of `reason`: from now on every comment goes to the agent's `mex wait`. */
+  /** The answerer gave up because of `reason`: from now on every comment goes to the agent's `diffroom wait`. */
   stopAnswering(reason: string) {
     this.answerer = null;
     this.streamingOff = reason;
@@ -134,12 +134,12 @@ export class Comments {
     return this.answerer !== null || this.agentWaiting();
   }
 
-  /** The agent is in its `mex wait` loop, whoever answers the comments. */
+  /** The agent is in its `diffroom wait` loop, whoever answers the comments. */
   agentWaiting(): boolean {
     return Date.now() - this.lastWait < AGENT_CONNECTED_MS;
   }
 
-  /** When `mex wait` was last called; 0 = never. */
+  /** When `diffroom wait` was last called; 0 = never. */
   waitedAt(): number {
     return this.lastWait;
   }
@@ -193,7 +193,7 @@ export class Comments {
   }
 
   /**
-   * The reply to a thread: the agent's (`mex answer`) or the answerer's. The
+   * The reply to a thread: the agent's (`diffroom answer`) or the answerer's. The
    * `@change` lines it ends with are not part of the answer: they note the
    * changes the thread asks for (see `splitChanges`).
    */
@@ -238,7 +238,7 @@ export class Comments {
 
   /**
    * Resolves with the next event, or `timeout` after `timeoutMs` or once
-   * `signal` aborts (the `mex wait` that asked is gone, so an event handed to
+   * `signal` aborts (the `diffroom wait` that asked is gone, so an event handed to
    * it would be lost).
    */
   wait(timeoutMs: number, signal?: AbortSignal): Promise<AgentEvent> {

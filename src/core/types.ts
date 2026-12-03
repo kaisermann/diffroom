@@ -19,7 +19,7 @@ export interface Review {
 }
 
 /**
- * One `/mex` run on a target (see MVP.md, "Rounds"). A `full` round reviews
+ * One `/diffroom` run on a target (see MVP.md, "Rounds"). A `full` round reviews
  * the whole change; an `incremental` one only what changed since round `since`.
  */
 export interface RoundInfo {
@@ -177,7 +177,7 @@ export interface TextAnchor {
  * A logged decision (the Decisions page): a piece of its text when `quote` is
  * set, the decision as a whole otherwise. `question` is the decision's
  * question as it was when the thread was started, so the thread tells what it
- * is about wherever the log is not at hand (`previous.md`, `mex threads`).
+ * is about wherever the log is not at hand (`previous.md`, `diffroom threads`).
  */
 export interface DecisionAnchor {
   kind: "decision";
@@ -221,9 +221,9 @@ export interface RequestedChange {
 /**
  * The agent that runs the review (not the answerer, which is the server's own):
  * - `working`: it is writing the aspects, or was heard of recently;
- * - `waiting`: it is in its `mex wait` loop, done writing;
+ * - `waiting`: it is in its `diffroom wait` loop, done writing;
  * - `gone`: its process has exited;
- * - `silent`: no sign of it for a long time, or it left the `mex wait` loop - interrupted, most likely.
+ * - `silent`: no sign of it for a long time, or it left the `diffroom wait` loop - interrupted, most likely.
  */
 export type AgentState = "working" | "waiting" | "gone" | "silent";
 
@@ -234,13 +234,13 @@ export interface ThreadsState {
   threads: Thread[];
   /** Reviewer comments that have not been sent to the agent. */
   pending?: PendingReviewComment[];
-  /** Somebody answers comments: the streaming answerer runs, or the agent has called `mex wait` recently. */
+  /** Somebody answers comments: the streaming answerer runs, or the agent has called `diffroom wait` recently. */
   agentConnected: boolean;
   /** What the agent that runs the review is doing. */
   agent: AgentState;
   /** "Finish review" was pressed. About the review as a whole, whichever round's threads these are. */
   finished: boolean;
-  /** The agent's `mex wait` has taken the `finished` event, so the agent is closing the server. */
+  /** The agent's `diffroom wait` has taken the `finished` event, so the agent is closing the server. */
   finishTaken: boolean;
   /** The final review note left when finishing, if any. */
   note?: string;
@@ -248,7 +248,7 @@ export interface ThreadsState {
   readOnly: boolean;
   /**
    * Threads whose last comment the streaming answerer could not answer, by
-   * thread id, with the reason: the agent's `mex wait` has them, and the
+   * thread id, with the reason: the agent's `diffroom wait` has them, and the
    * answer arrives whole.
    */
   unstreamed?: Record<number, string>;

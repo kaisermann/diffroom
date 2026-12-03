@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// `breadcrumbs` CLI of the mex-breadcrumbs plugin (plugins/breadcrumbs). Bundled
+// `breadcrumbs` CLI of the diffroom-breadcrumbs plugin (plugins/breadcrumbs). Bundled
 // with esbuild into plugins/breadcrumbs/dist/breadcrumbs.js as one standalone
 // file: the plugin directory is copied on its own into Claude Code's cache.
 

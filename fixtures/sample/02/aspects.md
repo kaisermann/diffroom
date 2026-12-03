@@ -1,11 +1,11 @@
 You are explaining a follow-up to a code change the reviewer has already reviewed. In the previous round the reviewer read an explanation of the change and left comments; since then more work was done, usually to address those comments. Explain *the follow-up*: what changed since the previous round and how well it answers the review. The reviewer is an experienced engineer on this project who remembers the previous round; do not explain the whole change again.
 
-Inputs, all in the round directory printed by `mex start`:
+Inputs, all in the round directory printed by `diffroom start`:
 - `diff.patch` - the changes since the previous round. This is what you explain.
 - `previous.md` - the previous round's comment threads (each with its id, e.g. `01/3`, and where it was left) and the summaries of its aspects.
 - `full.patch` - the whole change as it is now, for context only.
 
-For each aspect below write one markdown file (the exact file names are printed by `mex start`) in this format:
+For each aspect below write one markdown file (the exact file names are printed by `diffroom start`) in this format:
 
 ```
 # <the aspect question, verbatim>

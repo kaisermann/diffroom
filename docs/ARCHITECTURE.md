@@ -6,7 +6,7 @@ An aspect is a question about the change plus the agent's answer to it. Aspects 
 - each `##` heading is one aspect; the heading is the question shown in the UI, the body under it is extra instructions for that aspect (may be empty)
 - order of headings is the order in the UI
 
-The file ships with the skill (`skills/mex/aspects.md`), together with `aspects-followup.md` for follow-up rounds. A project can override them with its own `.mex/aspects.md` and `.mex/aspects-followup.md`: `/mex:customize` copies the built-in files there to start from. Edit it, then `/mex rerun` (or `/mex rerun <aspect>`) to see the result on the last review.
+The file ships with the skill (`skills/diffroom/aspects.md`), together with `aspects-followup.md` for follow-up rounds. A project can override them with its own `.mex/aspects.md` and `.mex/aspects-followup.md`: `/diffroom:customize` copies the built-in files there to start from. Edit it, then `/diffroom rerun` (or `/diffroom rerun <aspect>`) to see the result on the last review.
 
 The initial aspects:
 
@@ -25,7 +25,7 @@ For every aspect the agent writes one markdown file with two parts:
 - summary - 1-2 paragraphs, shown on the main page
 - details - a broader explanation that reads as prose, with diffs of the related code embedded where they help
 
-A `---` line separates the two. The agent saves every aspect through `mex aspect`, which refuses text that breaks this format and tells the agent what to fix, so a forgotten separator never spills the details onto the main page. An aspect that has nothing to show for a change is written as its heading alone, and the UI leaves it out.
+A `---` line separates the two. The agent saves every aspect through `diffroom aspect`, which refuses text that breaks this format and tells the agent what to fix, so a forgotten separator never spills the details onto the main page. An aspect that has nothing to show for a change is written as its heading alone, and the UI leaves it out.
 
 Diffs are not pasted into the text. The agent references them and the server renders them from the stored diff:
 
@@ -51,13 +51,13 @@ Comments - GitHub-like comment threads, available on any piece of text of an asp
 # Breadcrumbs: the decisions behind a change
 
 > [!WARNING]
-> Install mex-breadcrumbs only per project (`--scope project` or `--scope local`). Installed for your user, it runs in every project and every Claude Code session: it adds instructions to each session and writes logs into every repository, which is untested.
+> Install diffroom-breadcrumbs only per project (`--scope project` or `--scope local`). Installed for your user, it runs in every project and every Claude Code session: it adds instructions to each session and writes logs into every repository, which is untested.
 
-Alpha, Claude Code only. While an agent implements something it settles questions: some the user answers (in a planning session, in discussion, by picking an option), many it answers itself with a sensible default. A separate plugin, `mex-breadcrumbs`, logs them so the review can check the decisions, not only the code; the Decisions page shows them. Enable it in the project:
+Alpha, Claude Code only. While an agent implements something it settles questions: some the user answers (in a planning session, in discussion, by picking an option), many it answers itself with a sensible default. A separate plugin, `diffroom-breadcrumbs`, logs them so the review can check the decisions, not only the code; the Decisions page shows them. Enable it in the project:
 
 ```
-/plugin install mex-breadcrumbs@mex --scope project   # for everyone on the project
-/plugin install mex-breadcrumbs@mex --scope local     # only you
+/plugin install diffroom-breadcrumbs@diffroom --scope project   # for everyone on the project
+/plugin install diffroom-breadcrumbs@diffroom --scope local     # only you
 ```
 
 The agent logs the decisions only it knows about with a shell command, so Claude Code may ask for permission each time.
@@ -66,8 +66,8 @@ The agent logs the decisions only it knows about with a shell command, so Claude
 
 The whole point of the second prototype is to make this loop fast:
 
-- Prompts: edit `aspects.md` or `aspects-followup.md` (the built-in ones, or a project's own copies made by `/mex:customize`), run `/mex rerun` (or `/mex rerun <aspect>`), look at the result.
+- Prompts: edit `aspects.md` or `aspects-followup.md` (the built-in ones, or a project's own copies made by `/diffroom:customize`), run `/diffroom rerun` (or `/diffroom rerun <aspect>`), look at the result.
 - Output: every aspect is a markdown file in the review directory. Edit it by hand and the browser updates - useful to check how something would look before touching the prompt. A file that breaks the format is shown with what is wrong with it instead of its summary.
 - UI: the repo ships a fixture review (a saved real review directory), and the UI dev server runs against it with hot reload, no agent involved. Any real review directory can be copied into fixtures.
-- Different projects: the plugin is loaded in place from the local checkout (`claude --plugin-dir`), so edits to the skill and `aspects.md` apply on the next `/mex` run in any project; UI and CLI changes need `pnpm run build` first. See MVP.md, "Setup".
-- Breadcrumbs plugin: `pnpm run build` also bundles it into `plugins/breadcrumbs/dist/breadcrumbs.js`; load it next to mex with `claude --plugin-dir <mex> --plugin-dir <mex>/plugins/breadcrumbs`. Hooks and the bundle are read at session start: rebuild, then restart or `/reload-plugins`.
+- Different projects: the plugin is loaded in place from the local checkout (`claude --plugin-dir`), so edits to the skill and `aspects.md` apply on the next `/diffroom` run in any project; UI and CLI changes need `pnpm run build` first. See MVP.md, "Setup".
+- Breadcrumbs plugin: `pnpm run build` also bundles it into `plugins/breadcrumbs/dist/breadcrumbs.js`; load it next to diffroom with `claude --plugin-dir <diffroom> --plugin-dir <diffroom>/plugins/breadcrumbs`. Hooks and the bundle are read at session start: rebuild, then restart or `/reload-plugins`.

@@ -26,7 +26,7 @@ import type { DiffFile, Review, RoundInfo, Thread, ThreadRef } from "./types.ts"
  *   <target>/NN/source/      optional: the changed files as of this round, used instead
  *                            of the reviewed project (the fixtures have no project)
  *
- * `.mex/reviews/current` names the target the other `mex` commands work on.
+ * `.mex/reviews/current` names the target the other `diffroom` commands work on.
  */
 
 export const REVIEWS_DIR = git.REVIEWS_DIR;
@@ -62,7 +62,7 @@ export function roundInfo(targetDir: string, id: string): RoundInfo {
   return { id, kind: meta.kind ?? "full", since: meta.since, subject: meta.subject, createdAt: meta.createdAt, rebased: meta.rebased, baseMoved: meta.baseMoved, diffOnly: meta.diffOnly };
 }
 
-/** The target directory `mex start` last worked on, or null. */
+/** The target directory `diffroom start` last worked on, or null. */
 export function currentTarget(projectDir: string): string | null {
   const file = path.join(projectDir, REVIEWS_DIR, CURRENT_FILE);
   if (!existsSync(file)) return null;

@@ -18,7 +18,7 @@ test("an agent whose process has exited is gone, until another one opens the rev
   const dead = new Set([7]);
   const watch = new AgentWatch({ pid: 7, alive: (pid) => !dead.has(pid) });
   assert.equal(watch.state(never), "gone");
-  assert.equal(watch.state({ waiting: true, lastWait: Date.now() }), "waiting", "a `mex wait` is somebody listening, whatever the pid");
+  assert.equal(watch.state({ waiting: true, lastWait: Date.now() }), "waiting", "a `diffroom wait` is somebody listening, whatever the pid");
   assert.equal(watch.exited(), true, "but the process is known to be gone");
   watch.register(8);
   assert.equal(watch.state(never), "working");
@@ -29,7 +29,7 @@ test("an agent that left its wait loop is silent at once, and working again when
   const watch = new AgentWatch({ now: () => now });
   now = 5_000;
   assert.equal(watch.state({ waiting: false, lastWait: 4_000 }), "silent");
-  watch.register(undefined); // `/mex rerun` on the running server
+  watch.register(undefined); // `/diffroom rerun` on the running server
   assert.equal(watch.state({ waiting: false, lastWait: 4_000 }), "working");
 });
 

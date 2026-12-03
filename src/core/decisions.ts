@@ -10,7 +10,7 @@ export const SNAPSHOT_FILE = "breadcrumbs.jsonl";
 
 /**
  * The decision log a round shows on the Decisions page: the log of the branch
- * the round reviews, as `mex start` recorded it (null: no branch, e.g. a PR
+ * the round reviews, as `diffroom start` recorded it (null: no branch, e.g. a PR
  * that is not checked out; rounds from before breadcrumbs: the project's
  * current branch), rendered for the UI. A target
  * without a project (the fixtures) reads `breadcrumbs.jsonl` in the target

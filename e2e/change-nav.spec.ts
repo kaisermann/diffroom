@@ -1,5 +1,5 @@
 import type { Page } from "@playwright/test";
-import { expect, test, type Mex } from "./fixtures.ts";
+import { expect, test, type Diffroom } from "./fixtures.ts";
 import type { Anchor } from "../src/core/types.ts";
 
 // j and k go through every change of the diff, ] and [ through every comment
@@ -17,13 +17,13 @@ const viewed = (page: Page, path: string) => file(page, path).locator(".diff-act
 const current = (page: Page) => page.locator("section.diff:has(tr.chg-focus)");
 
 /** Opens the Code page and waits for the diff: a key pressed before it is rendered has nothing to step through. */
-async function openCode(page: Page, mex: Mex, query = "?diff=round") {
-  await page.goto(`${mex.url}code${query}`);
+async function openCode(page: Page, diffroom: Diffroom, query = "?diff=round") {
+  await page.goto(`${diffroom.url}code${query}`);
   await expect(page.locator("section.diff").first()).toBeVisible();
 }
 
-async function comment(mex: Mex, anchor: Anchor, text: string) {
-  const res = await fetch(`${mex.url}api/threads`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ anchor, text, round: "02" }) });
+async function comment(diffroom: Diffroom, anchor: Anchor, text: string) {
+  const res = await fetch(`${diffroom.url}api/threads`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ anchor, text, round: "02" }) });
   expect(res.ok).toBe(true);
 }
 
@@ -63,8 +63,8 @@ async function wheel(page: Page, by: number) {
   await page.waitForTimeout(100); // the counter follows the scroll a frame later
 }
 
-test("k at the first change and j at the last one say so", async ({ page, mex }) => {
-  await openCode(page, mex);
+test("k at the first change and j at the last one say so", async ({ page, diffroom }) => {
+  await openCode(page, diffroom);
   await page.keyboard.press("j");
   await page.keyboard.press("k");
   await expect(page.locator(".toast")).toHaveText("First change");
@@ -72,8 +72,8 @@ test("k at the first change and j at the last one say so", async ({ page, mex })
   await expect(page.locator(".toast")).toHaveText("Last change. u jumps to the next unviewed file");
 });
 
-test("k stops at a collapsed file above and leaves it closed; x opens it", async ({ page, mex }) => {
-  await openCode(page, mex);
+test("k stops at a collapsed file above and leaves it closed; x opens it", async ({ page, diffroom }) => {
+  await openCode(page, diffroom);
   await markViewed(page, ORDERS);
   await page.keyboard.press("j");
   await expect(current(page)).toHaveAttribute("data-path", ROW);
@@ -97,8 +97,8 @@ test("k stops at a collapsed file above and leaves it closed; x opens it", async
   await expect(page.locator(".toast")).toHaveText("First change");
 });
 
-test("with a collapsed file first, k from it says there is nothing above", async ({ page, mex }) => {
-  await openCode(page, mex);
+test("with a collapsed file first, k from it says there is nothing above", async ({ page, diffroom }) => {
+  await openCode(page, diffroom);
   await markViewed(page, ORDERS);
   await page.keyboard.press("j");
   await page.keyboard.press("k");
@@ -108,8 +108,8 @@ test("with a collapsed file first, k from it says there is nothing above", async
   await expect(file(page, ORDERS)).toHaveClass(closed);
 });
 
-test("the reader is at a file they have just closed: j goes on below it, k above it", async ({ page, mex }) => {
-  await openCode(page, mex);
+test("the reader is at a file they have just closed: j goes on below it, k above it", async ({ page, diffroom }) => {
+  await openCode(page, diffroom);
   await markViewed(page, ROW); // the last file: the reader stays at it
   await expect(stoppedAt(page)).toHaveAttribute("data-path", ROW);
   await expect(position(page)).toHaveText("change 3 of 3");
@@ -122,8 +122,8 @@ test("the reader is at a file they have just closed: j goes on below it, k above
   await expect(file(page, ROW)).toHaveClass(closed);
 });
 
-test("a collapsed file moved to with n is where the reader is: j goes on, x and j go into it", async ({ page, mex }) => {
-  await openCode(page, mex);
+test("a collapsed file moved to with n is where the reader is: j goes on, x and j go into it", async ({ page, diffroom }) => {
+  await openCode(page, diffroom);
   await collapse(page, ROW);
   await page.keyboard.press("n");
   await page.keyboard.press("n");
@@ -136,10 +136,10 @@ test("a collapsed file moved to with n is where the reader is: j goes on, x and 
   await expect(file(page, ROW).locator('tr.chg-focus[data-line-key="old:6"]')).toBeInViewport();
 });
 
-test("] and [ stop at collapsed files that hold threads", async ({ page, mex }) => {
-  await comment(mex, { kind: "file", file: ORDERS }, "Who else calls this?");
-  await comment(mex, { kind: "line", file: ROW, side: "new", line: 13 }, "Why two digits?");
-  await openCode(page, mex);
+test("] and [ stop at collapsed files that hold threads", async ({ page, diffroom }) => {
+  await comment(diffroom, { kind: "file", file: ORDERS }, "Who else calls this?");
+  await comment(diffroom, { kind: "line", file: ROW, side: "new", line: 13 }, "Why two digits?");
+  await openCode(page, diffroom);
   await collapse(page, ORDERS);
   await collapse(page, ROW);
 
@@ -161,9 +161,9 @@ test("] and [ stop at collapsed files that hold threads", async ({ page, mex }) 
   await expect(file(page, ORDERS)).toHaveClass(closed);
 });
 
-test("] passes a collapsed file without threads", async ({ page, mex }) => {
-  await comment(mex, { kind: "line", file: ROW, side: "new", line: 13 }, "Why two digits?");
-  await openCode(page, mex);
+test("] passes a collapsed file without threads", async ({ page, diffroom }) => {
+  await comment(diffroom, { kind: "line", file: ROW, side: "new", line: 13 }, "Why two digits?");
+  await openCode(page, diffroom);
   await collapse(page, ROW);
   await collapse(page, ORDERS);
 
@@ -173,8 +173,8 @@ test("] passes a collapsed file without threads", async ({ page, mex }) => {
   await expect(page.locator(".toast")).toHaveText("No more comments above");
 });
 
-test("the toolbar counts the changes of collapsed files too", async ({ page, mex }) => {
-  await openCode(page, mex);
+test("the toolbar counts the changes of collapsed files too", async ({ page, diffroom }) => {
+  await openCode(page, diffroom);
   await expect(position(page)).toHaveText("change – of 3");
 
   await markViewed(page, ORDERS); // one change, now above the reader
@@ -195,9 +195,9 @@ test("the toolbar counts the changes of collapsed files too", async ({ page, mex
 // package-lock.json (one change) collapsed and last on the page. In a low
 // window the page scrolls, so where the reader is has to be told from the page.
 
-async function openWhole(page: Page, mex: Mex, more = "") {
+async function openWhole(page: Page, diffroom: Diffroom, more = "") {
   await page.setViewportSize({ width: 1400, height: 500 });
-  await openCode(page, mex, `?diff=full${more}`);
+  await openCode(page, diffroom, `?diff=full${more}`);
 }
 
 // In the split and the whole-file views the rows are other elements; in a window
@@ -208,9 +208,9 @@ for (const [view, query, width] of [
   [" in the whole-file view", "&context=file", 1400],
   [" in a narrow window", "", 1200],
 ] as const) {
-  test(`j and k walk a long diff there and back, stopping at the collapsed file${view}`, async ({ page, mex }) => {
+  test(`j and k walk a long diff there and back, stopping at the collapsed file${view}`, async ({ page, diffroom }) => {
     await page.setViewportSize({ width, height: 500 });
-    await openCode(page, mex, `?diff=full${query}`);
+    await openCode(page, diffroom, `?diff=full${query}`);
     await expect(position(page)).toHaveText("change – of 12");
 
     const down: string[] = [];
@@ -237,9 +237,9 @@ for (const [view, query, width] of [
   });
 }
 
-test("j stops at a collapsed file the reader has scrolled to", async ({ page, mex }) => {
+test("j stops at a collapsed file the reader has scrolled to", async ({ page, diffroom }) => {
   const lock = "package-lock.json";
-  await openWhole(page, mex);
+  await openWhole(page, diffroom);
   // By hand, not by a key: the header of the collapsed file is in sight, below the reading line.
   await page.evaluate((path) => {
     const header = document.querySelector(`section.diff[data-path="${path}"] .diff-header`)!;
@@ -252,8 +252,8 @@ test("j stops at a collapsed file the reader has scrolled to", async ({ page, me
   await expect(position(page)).toHaveText("change 12 of 12");
 });
 
-test("a slight scroll after the first step leaves the reader at that change", async ({ page, mex }) => {
-  await openWhole(page, mex);
+test("a slight scroll after the first step leaves the reader at that change", async ({ page, diffroom }) => {
+  await openWhole(page, diffroom);
   await page.keyboard.press("j");
   await expect(position(page)).toHaveText("change 1 of 12");
   const first = await at(page);
@@ -265,8 +265,8 @@ test("a slight scroll after the first step leaves the reader at that change", as
   await expect(position(page)).toHaveText("change 2 of 12");
 });
 
-test("the counter follows the page when it changes without a scroll", async ({ page, mex }) => {
-  await openWhole(page, mex);
+test("the counter follows the page when it changes without a scroll", async ({ page, diffroom }) => {
+  await openWhole(page, diffroom);
   await page.keyboard.press("j");
   await page.keyboard.press("j");
   await expect(position(page)).toHaveText("change 2 of 12");
@@ -281,8 +281,8 @@ test("the counter follows the page when it changes without a scroll", async ({ p
 
 // Closing files.
 
-test("closing the file the reader is in by its header leaves them at it; closing another one does not move them", async ({ page, mex }) => {
-  await openCode(page, mex);
+test("closing the file the reader is in by its header leaves them at it; closing another one does not move them", async ({ page, diffroom }) => {
+  await openCode(page, diffroom);
   await page.keyboard.press("j");
   await expect(current(page)).toHaveAttribute("data-path", ORDERS);
 
@@ -308,8 +308,8 @@ test("closing the file the reader is in by its header leaves them at it; closing
   await expect(current(page)).toHaveAttribute("data-path", ORDERS);
 });
 
-test("a click on the stuck header of a long file brings the closed file into sight", async ({ page, mex }) => {
-  await openWhole(page, mex, "&context=file");
+test("a click on the stuck header of a long file brings the closed file into sight", async ({ page, diffroom }) => {
+  await openWhole(page, diffroom, "&context=file");
   for (let i = 0; i < 4; i++) await page.keyboard.press("j");
   await expect(current(page)).toHaveAttribute("data-path", ORDERS);
   await wheel(page, 200);
@@ -319,8 +319,8 @@ test("a click on the stuck header of a long file brings the closed file into sig
   await expect(file(page, ORDERS).locator(".diff-header")).toBeInViewport();
 });
 
-test("x closes the file the reader is in: j goes on below it", async ({ page, mex }) => {
-  await openCode(page, mex);
+test("x closes the file the reader is in: j goes on below it", async ({ page, diffroom }) => {
+  await openCode(page, diffroom);
   await page.keyboard.press("j");
   await page.keyboard.press("x");
   await expect(stoppedAt(page)).toHaveAttribute("data-path", ORDERS);
@@ -331,8 +331,8 @@ test("x closes the file the reader is in: j goes on below it", async ({ page, me
 
 const inTree = (page: Page, path: string) => page.locator(".file-sidebar").getByTitle(path, { exact: true }).getByRole("checkbox");
 
-test("Viewed ticked in the file tree for the file the reader is in leaves them at it", async ({ page, mex }) => {
-  await openWhole(page, mex);
+test("Viewed ticked in the file tree for the file the reader is in leaves them at it", async ({ page, diffroom }) => {
+  await openWhole(page, diffroom);
   await page.keyboard.press("j");
   await page.keyboard.press("j");
   await expect(current(page)).toHaveAttribute("data-path", ORDERS);
@@ -345,8 +345,8 @@ test("Viewed ticked in the file tree for the file the reader is in leaves them a
   await expect(current(page)).not.toHaveAttribute("data-path", ORDERS);
 });
 
-test("Viewed ticked in the file tree for a file above keeps the change the reader is at in place", async ({ page, mex }) => {
-  await openWhole(page, mex);
+test("Viewed ticked in the file tree for a file above keeps the change the reader is at in place", async ({ page, diffroom }) => {
+  await openWhole(page, diffroom);
   for (let i = 0; i < 7; i++) await page.keyboard.press("j");
   await expect(position(page)).toHaveText("change 7 of 12");
   const where = await at(page);
@@ -362,8 +362,8 @@ test("Viewed ticked in the file tree for a file above keeps the change the reade
   expect(await at(page)).not.toBe(where);
 });
 
-test("a file opened by its header is no longer marked when it is closed from elsewhere", async ({ page, mex }) => {
-  await openWhole(page, mex);
+test("a file opened by its header is no longer marked when it is closed from elsewhere", async ({ page, diffroom }) => {
+  await openWhole(page, diffroom);
   await collapse(page, ORDERS);
   await page.keyboard.press("j");
   await page.keyboard.press("j");
@@ -380,8 +380,8 @@ test("a file opened by its header is no longer marked when it is closed from els
 
 // Other keys.
 
-test("c at a collapsed file has no change to comment on", async ({ page, mex }) => {
-  await openCode(page, mex);
+test("c at a collapsed file has no change to comment on", async ({ page, diffroom }) => {
+  await openCode(page, diffroom);
   await collapse(page, ROW);
   await page.keyboard.press("j");
   await page.keyboard.press("j");
@@ -391,8 +391,8 @@ test("c at a collapsed file has no change to comment on", async ({ page, mex }) 
   await expect(page.locator("tr.chg-focus")).toHaveCount(0);
 });
 
-test("the keys do nothing behind the note that every file is viewed", async ({ page, mex }) => {
-  await openCode(page, mex);
+test("the keys do nothing behind the note that every file is viewed", async ({ page, diffroom }) => {
+  await openCode(page, diffroom);
   await markViewed(page, ROW);
   await markViewed(page, ORDERS); // the reader is taken to the next file
   await expect(page.locator(".celebration")).toBeVisible();
@@ -401,9 +401,9 @@ test("the keys do nothing behind the note that every file is viewed", async ({ p
   await expect(stoppedAt(page)).toHaveAttribute("data-path", ROW);
 });
 
-test("] takes the highlight off the change the reader left", async ({ page, mex }) => {
-  await comment(mex, { kind: "line", file: ROW, side: "new", line: 13 }, "Why two digits?");
-  await openCode(page, mex);
+test("] takes the highlight off the change the reader left", async ({ page, diffroom }) => {
+  await comment(diffroom, { kind: "line", file: ROW, side: "new", line: 13 }, "Why two digits?");
+  await openCode(page, diffroom);
   await page.keyboard.press("j");
   await expect(page.locator("tr.chg-focus").first()).toBeVisible();
   await page.keyboard.press("]");
@@ -411,8 +411,8 @@ test("] takes the highlight off the change the reader left", async ({ page, mex 
   await expect(page.locator("tr.chg-focus")).toHaveCount(0);
 });
 
-test("n and p go through the files, closed ones too", async ({ page, mex }) => {
-  await openWhole(page, mex);
+test("n and p go through the files, closed ones too", async ({ page, diffroom }) => {
+  await openWhole(page, diffroom);
   const paths = await page.locator("section.diff").evaluateAll((els) => els.map((el) => (el as HTMLElement).dataset.path!));
   const atTop = () =>
     page.evaluate(() => {
@@ -433,8 +433,8 @@ test("n and p go through the files, closed ones too", async ({ page, mex }) => {
   await expect(page.locator(".toast")).toHaveText("First file");
 });
 
-test("a key typed into the file filter is text, not a shortcut", async ({ page, mex }) => {
-  await openCode(page, mex);
+test("a key typed into the file filter is text, not a shortcut", async ({ page, diffroom }) => {
+  await openCode(page, diffroom);
   await page.getByPlaceholder("Filter files").focus();
   await page.keyboard.press("j");
   await expect(page.getByPlaceholder("Filter files")).toHaveValue("j");

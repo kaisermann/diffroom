@@ -113,7 +113,7 @@ export const openCodex: OpenSession = ({ cwd, instructions, model, log }): Agent
     });
 
   const thread = (async () => {
-    await call("initialize", { clientInfo: { name: "mex", title: "mex", version: "0" } });
+    await call("initialize", { clientInfo: { name: "diffroom", title: "diffroom", version: "0" } });
     proc.send({ method: "initialized" });
     const started = await call("thread/start", {
       cwd,

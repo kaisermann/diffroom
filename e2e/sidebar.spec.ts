@@ -4,8 +4,8 @@ import { expect, test } from "./fixtures.ts";
 // stays clickable over the toolbar's start when it is hidden (Playwright's click
 // fails on a covered element).
 
-test("the tree's toggle stays in place, and the code lines up with it when the tree is hidden", async ({ page, mex }) => {
-  await page.goto(`${mex.url}code`);
+test("the tree's toggle stays in place, and the code lines up with it when the tree is hidden", async ({ page, diffroom }) => {
+  await page.goto(`${diffroom.url}code`);
   const hide = page.getByRole("button", { name: "Hide the file tree" });
   await expect(hide).toBeVisible();
   const open = await hide.boundingBox();

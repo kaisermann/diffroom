@@ -1,9 +1,9 @@
 {
-  "name": "mex",
-  "interface": { "displayName": "Martian Explainer" },
+  "name": "diffroom",
+  "interface": { "displayName": "Diffroom" },
   "plugins": [
     {
-      "name": "mex",
+      "name": "diffroom",
       "source": { "source": "local", "path": "./" },
       "policy": { "installation": "AVAILABLE", "authentication": "ON_INSTALL" },
       "category": "Developer Tools"

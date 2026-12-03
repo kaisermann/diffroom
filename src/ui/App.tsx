@@ -79,7 +79,7 @@ function Layout(props: { children?: JSX.Element }) {
               Changes
               <Show when={fullFileCount()}>{(n) => <span class="count">{n()}</span>}</Show>
             </A>
-            {/* Only for projects that log decisions (the mex-breadcrumbs plugin): no extra UI for the rest. */}
+            {/* Only for projects that log decisions (the diffroom-breadcrumbs plugin): no extra UI for the rest. */}
             <Show when={decisions()?.entries.length}>
               {(n) => (
                 <A href={review.link("/decisions")} activeClass="active">
@@ -169,7 +169,7 @@ function Layout(props: { children?: JSX.Element }) {
         )}
       </Show>
       <Show when={!serverConnected() && !comments.state()?.finished}>
-        <div class="banner warning">Lost the connection to the mex server. It was closed or timed out; run /mex again to start a new review.</div>
+        <div class="banner warning">Lost the connection to Diffroom. Reopen this review to continue.</div>
       </Show>
       <FinishDialog />
       <main class="page">
@@ -181,13 +181,13 @@ function Layout(props: { children?: JSX.Element }) {
   );
 }
 
-const TITLE = "martian explainer";
+const TITLE = "Diffroom";
 
 const AGENT_STATUS: Record<AgentState, { label: string; title: string }> = {
   working: { label: "agent working", title: "The agent is writing the review." },
   waiting: { label: "agent connected", title: "The agent is waiting for your comments." },
-  gone: { label: "agent stopped", title: "The agent's session has ended. Run /mex again to continue the review." },
-  silent: { label: "agent away", title: "The agent has not been heard of for a while: it is not writing and not running mex wait." },
+  gone: { label: "agent stopped", title: "The agent's session has ended. Reopen the review from your agent to continue." },
+  silent: { label: "agent away", title: "The agent has not been heard of for a while: it is not writing and not running diffroom wait." },
 };
 
 function RoundPicker() {

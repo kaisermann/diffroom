@@ -1,21 +1,21 @@
 {
-  "name": "mex",
+  "name": "diffroom",
   "version": "0.2.0",
-  "description": "Martian Explainer: review code changes by aspects in a local web UI",
+  "description": "Diffroom: review code changes by aspects in a local web UI",
   "author": { "name": "Ivan Buryak" },
   "license": "MIT",
-  "repository": "https://github.com/evilmartians/martian-explainer",
+  "repository": "https://github.com/kaisermann/diffroom",
   "keywords": ["code review", "pull request", "diff", "explain"],
   "skills": "./codex/skills/",
   "interface": {
-    "displayName": "Martian Explainer",
+    "displayName": "Diffroom",
     "shortDescription": "Review code changes by aspects in a local web UI",
     "developerName": "Ivan Buryak",
     "category": "Developer Tools",
     "defaultPrompt": [
-      "$mex:mex uncommitted changes",
-      "$mex:mex this branch",
-      "$mex:mex last 3 commits"
+      "$diffroom:diffroom uncommitted changes",
+      "$diffroom:diffroom this branch",
+      "$diffroom:diffroom last 3 commits"
     ]
   }
 }

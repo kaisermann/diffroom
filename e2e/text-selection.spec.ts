@@ -42,16 +42,16 @@ for (const [name, dx, dy] of [
   ["above, on the heading", 0, -30],
   ["above and left", -60, -40],
 ] as const) {
-  test(`main page: selecting a paragraph backwards, released ${name}`, async ({ page, mex }) => {
-    await page.goto(mex.url);
+  test(`main page: selecting a paragraph backwards, released ${name}`, async ({ page, diffroom }) => {
+    await page.goto(diffroom.url);
     const p = page.locator(".aspect-card .prose p").first();
     await expect(p).toBeVisible();
     await dragBack(page, p, dx, dy);
     await expectQuoteOf(page, p);
   });
 
-  test(`aspect page: selecting a paragraph backwards, released ${name}`, async ({ page, mex }) => {
-    await page.goto(mex.url);
+  test(`aspect page: selecting a paragraph backwards, released ${name}`, async ({ page, diffroom }) => {
+    await page.goto(diffroom.url);
     await page.locator(".aspect-card h2 a").first().click();
     const p = page.locator(".aspect-text .prose p").first();
     await expect(p).toBeVisible();
@@ -61,8 +61,8 @@ for (const [name, dx, dy] of [
   });
 }
 
-test("the box of a comment on a passage stays, focused, as the reply box of its thread", async ({ page, mex }) => {
-  await page.goto(mex.url);
+test("the box of a comment on a passage stays, focused, as the reply box of its thread", async ({ page, diffroom }) => {
+  await page.goto(diffroom.url);
   await page.locator(".aspect-card h2 a").first().click();
   const p = page.locator(".aspect-text .prose p").first();
   await expect(p).toBeVisible();

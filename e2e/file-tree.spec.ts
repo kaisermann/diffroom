@@ -2,8 +2,8 @@ import { appendFile } from "node:fs/promises";
 import path from "node:path";
 import { expect, test } from "./fixtures.ts";
 
-test("a click next to a file's checkbox in the tree ticks it and does not open the file", async ({ page, mex }) => {
-  await page.goto(`${mex.url}code`);
+test("a click next to a file's checkbox in the tree ticks it and does not open the file", async ({ page, diffroom }) => {
+  await page.goto(`${diffroom.url}code`);
   const row = page.locator(".tree-row.tree-file").last();
   const check = row.getByRole("checkbox");
   const box = (await check.boundingBox())!;
@@ -21,11 +21,11 @@ test("a click next to a file's checkbox in the tree ticks it and does not open t
   await expect(row).toHaveClass(/\bcurrent\b/);
 });
 
-test("paths that look alike open distinct files and survive reload", async ({ page, mex }) => {
+test("paths that look alike open distinct files and survive reload", async ({ page, diffroom }) => {
   const paths = ["src/a-b.ts", "src/a/b.ts"];
   const patch = paths.map((name) => `diff --git a/${name} b/${name}\nold mode 100644\nnew mode 100755\n`).join("");
-  await appendFile(path.join(mex.dir, "02", "full.patch"), patch);
-  await page.goto(`${mex.url}code`);
+  await appendFile(path.join(diffroom.dir, "02", "full.patch"), patch);
+  await page.goto(`${diffroom.url}code`);
   const row = (name: string) => page.locator(`.tree-file[title="${name}"]`);
   await row(paths[0]).click();
   await expect(row(paths[0])).toHaveClass(/\bcurrent\b/);
@@ -40,7 +40,7 @@ test("paths that look alike open distinct files and survive reload", async ({ pa
   await expect(target).toBeInViewport({ ratio: 1 });
 });
 
-test("role and status filters scope the bulk actions to matching files", async ({ page, mex }) => {
+test("role and status filters scope the bulk actions to matching files", async ({ page, diffroom }) => {
   const added = "tests/orders.test.ts";
   const modified = "tests/payments.test.ts";
   const fixture = "tests/fixtures/orders.json";
@@ -49,9 +49,9 @@ test("role and status filters scope the bulk actions to matching files", async (
     `diff --git a/${modified} b/${modified}\nold mode 100644\nnew mode 100755\n`,
     `diff --git a/${fixture} b/${fixture}\nnew file mode 100644\n--- /dev/null\n+++ b/${fixture}\n@@ -0,0 +1 @@\n+{}\n`,
   ].join("");
-  await appendFile(path.join(mex.dir, "02", "full.patch"), extra);
+  await appendFile(path.join(diffroom.dir, "02", "full.patch"), extra);
   await page.setViewportSize({ width: 390, height: 844 });
-  await page.goto(`${mex.url}code`);
+  await page.goto(`${diffroom.url}code`);
   const role = page.getByLabel("File role");
   const status = page.getByLabel("Git status");
   const actions = page.getByRole("group", { name: "Actions for matching files" });

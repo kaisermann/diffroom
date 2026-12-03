@@ -1,5 +1,5 @@
 import type { Locator, Page } from "@playwright/test";
-import { expect, test, type Mex } from "./fixtures.ts";
+import { expect, test, type Diffroom } from "./fixtures.ts";
 
 // Comments on lines of the diff, on the Code page. The fixture's live round
 // changes src/api/orders.ts like this (keys are `data-line-key`s):
@@ -20,10 +20,10 @@ const below = (page: Page, key: string) => row(page, key).locator("xpath=followi
 const composer = (page: Page) => page.locator(".line-composer");
 const selectionFrame = (page: Page) => page.locator(".line-frame:not(.hover)");
 
-async function openCode(page: Page, mex: Mex, query = "") {
+async function openCode(page: Page, diffroom: Diffroom, query = "") {
   const params = new URLSearchParams(query);
   params.set("diff", "round");
-  await page.goto(`${mex.url}code?${params}`);
+  await page.goto(`${diffroom.url}code?${params}`);
   await expect(file(page)).toBeVisible();
 }
 
@@ -61,8 +61,8 @@ async function submit(page: Page, text: string) {
   await expect(composer(page)).toHaveCount(0);
 }
 
-test("clicking a line number opens a comment on that line and saves it", async ({ page, mex }) => {
-  await openCode(page, mex);
+test("clicking a line number opens a comment on that line and saves it", async ({ page, diffroom }) => {
+  await openCode(page, diffroom);
   await gutter(page, "new:24").click();
 
   await expect(below(page, "new:24").locator(".line-composer")).toBeVisible();
@@ -77,13 +77,13 @@ test("clicking a line number opens a comment on that line and saves it", async (
 
   await expect(below(page, "new:24").locator(".line-thread")).toContainText("Why a doc comment here?");
   await expect(selectionFrame(page)).toHaveCount(0);
-  expect((await mex.threads()).map((t) => t.anchor)).toEqual([{ kind: "line", file: FILE, side: "new", line: 24 }]);
+  expect((await diffroom.threads()).map((t) => t.anchor)).toEqual([{ kind: "line", file: FILE, side: "new", line: 24 }]);
 });
 
-test("a click on another line starts a new one-line selection, not a range", async ({ page, mex }) => {
+test("a click on another line starts a new one-line selection, not a range", async ({ page, diffroom }) => {
   // Closing the first composer moves the rows below it up under the pointer;
   // that must not count as a drag.
-  await openCode(page, mex);
+  await openCode(page, diffroom);
   await gutter(page, "old:23").click();
   await expect(below(page, "old:23").locator(".line-composer")).toBeVisible();
 
@@ -95,8 +95,8 @@ test("a click on another line starts a new one-line selection, not a range", asy
   await expectFrameAround(selectionFrame(page), row(page, "new:23"), row(page, "new:23"));
 });
 
-test("dragging along the line numbers selects a range", async ({ page, mex }) => {
-  await openCode(page, mex);
+test("dragging along the line numbers selects a range", async ({ page, diffroom }) => {
+  await openCode(page, diffroom);
   await startDrag(page, gutter(page, "new:26"), gutter(page, "new:29"));
 
   // While dragging: the frame follows, the composer waits for the release.
@@ -111,30 +111,30 @@ test("dragging along the line numbers selects a range", async ({ page, mex }) =>
 
   await submit(page, "Split this up?");
   await expect(below(page, "new:29").locator(".line-thread .range-label")).toHaveText("Lines 26–29");
-  expect((await mex.threads())[0].anchor).toEqual({ kind: "line", file: FILE, side: "new", line: 29, startSide: "new", startLine: 26 });
+  expect((await diffroom.threads())[0].anchor).toEqual({ kind: "line", file: FILE, side: "new", line: 29, startSide: "new", startLine: 26 });
 });
 
-test("dragging upwards selects the same range", async ({ page, mex }) => {
-  await openCode(page, mex);
+test("dragging upwards selects the same range", async ({ page, diffroom }) => {
+  await openCode(page, diffroom);
   await drag(page, gutter(page, "new:29"), gutter(page, "new:26"));
 
   await expect(below(page, "new:29").locator(".line-composer")).toBeVisible();
   await expect(composer(page).locator(".range-label")).toHaveText("Lines 26–29");
 });
 
-test("a range can run from deleted lines into added ones", async ({ page, mex }) => {
-  await openCode(page, mex);
+test("a range can run from deleted lines into added ones", async ({ page, diffroom }) => {
+  await openCode(page, diffroom);
   await drag(page, gutter(page, "old:24"), gutter(page, "new:24"));
 
   await expect(composer(page).locator(".range-label")).toHaveText("Deleted line 24 to line 24");
   await expectFrameAround(selectionFrame(page), row(page, "old:24"), row(page, "new:24"));
 
   await submit(page, "Old and new side by side");
-  expect((await mex.threads())[0].anchor).toEqual({ kind: "line", file: FILE, side: "new", line: 24, startSide: "old", startLine: 24 });
+  expect((await diffroom.threads())[0].anchor).toEqual({ kind: "line", file: FILE, side: "new", line: 24, startSide: "old", startLine: 24 });
 });
 
-test("shift+click extends the selection and keeps the draft", async ({ page, mex }) => {
-  await openCode(page, mex);
+test("shift+click extends the selection and keeps the draft", async ({ page, diffroom }) => {
+  await openCode(page, diffroom);
   await gutter(page, "new:26").click();
   await composer(page).locator("textarea").fill("Draft so far");
 
@@ -146,8 +146,8 @@ test("shift+click extends the selection and keeps the draft", async ({ page, mex
   await expect(composer(page).locator("textarea")).toHaveValue("Draft so far");
 });
 
-test("Escape cancels the comment and clears the selection", async ({ page, mex }) => {
-  await openCode(page, mex);
+test("Escape cancels the comment and clears the selection", async ({ page, diffroom }) => {
+  await openCode(page, diffroom);
   await drag(page, gutter(page, "new:26"), gutter(page, "new:28"));
   await expect(composer(page)).toBeVisible();
 
@@ -157,8 +157,8 @@ test("Escape cancels the comment and clears the selection", async ({ page, mex }
   await expect(selectionFrame(page)).toHaveCount(0);
 });
 
-test("pointing at a saved range comment lights its line numbers", async ({ page, mex }) => {
-  await openCode(page, mex);
+test("pointing at a saved range comment lights its line numbers", async ({ page, diffroom }) => {
+  await openCode(page, diffroom);
   await drag(page, gutter(page, "new:26"), gutter(page, "new:29"));
   await submit(page, "Range to point at");
   await page.mouse.move(5, 500);
@@ -174,8 +174,8 @@ test("pointing at a saved range comment lights its line numbers", async ({ page,
   await expect(file(page).locator("tr.thread-hover")).toHaveCount(0);
 });
 
-test("the reply box of a line comment takes text", async ({ page, mex }) => {
-  await openCode(page, mex);
+test("the reply box of a line comment takes text", async ({ page, diffroom }) => {
+  await openCode(page, diffroom);
   await gutter(page, "new:24").click();
   await composer(page).locator("textarea").evaluate((el) => (el.dataset.box = "first"));
   await submit(page, "First question");
@@ -191,7 +191,7 @@ test("the reply box of a line comment takes text", async ({ page, mex }) => {
   await expect(button).toBeEnabled();
 });
 
-test("the box stays when the server's event about the new thread gets here before the response", async ({ page, mex }) => {
+test("the box stays when the server's event about the new thread gets here before the response", async ({ page, diffroom }) => {
   // With an agent answering, the `threads` event and the response to the comment arrive together, in either order.
   await page.route("**/api/threads", async (route) => {
     if (route.request().method() !== "POST") return route.fallback();
@@ -199,7 +199,7 @@ test("the box stays when the server's event about the new thread gets here befor
     await new Promise((done) => setTimeout(done, 400));
     await route.fulfill({ response });
   });
-  await openCode(page, mex);
+  await openCode(page, diffroom);
   await gutter(page, "new:24").click();
   await composer(page).locator("textarea").evaluate((el) => (el.dataset.box = "first"));
   await composer(page).locator("textarea").fill("First question");
@@ -212,9 +212,9 @@ test("the box stays when the server's event about the new thread gets here befor
   await expect(page.locator(".line-thread")).toHaveCount(1);
 });
 
-test("the box stays when a thread of a round seen before has the id of the new one", async ({ page, mex }) => {
+test("the box stays when a thread of a round seen before has the id of the new one", async ({ page, diffroom }) => {
   // Every round counts its threads from 1: round 01 has a thread 1, and so will the live round.
-  await openCode(page, mex, "?round=01");
+  await openCode(page, diffroom, "?round=01");
   await expect(page.locator(".line-thread").first()).toBeVisible();
   await page.locator(".round-picker").selectOption("02");
   await expect(page).not.toHaveURL(/round=/);
@@ -228,7 +228,7 @@ test("the box stays when a thread of a round seen before has the id of the new o
   await composer(page).locator("textarea").evaluate((el) => (el.dataset.box = "first"));
   await submit(page, "First question");
 
-  expect((await mex.threads()).map((t) => t.id)).toEqual([1]);
+  expect((await diffroom.threads()).map((t) => t.id)).toEqual([1]);
   const thread = page.locator(".line-thread");
   await expect(thread.locator(".message.user")).toContainText("First question");
   await expect(thread.locator("textarea")).toHaveAttribute("data-box", "first");
@@ -236,8 +236,8 @@ test("the box stays when a thread of a round seen before has the id of the new o
   await expect(thread).toHaveCount(1);
 });
 
-test("c comments on all the lines of the current change", async ({ page, mex }) => {
-  await openCode(page, mex);
+test("c comments on all the lines of the current change", async ({ page, diffroom }) => {
+  await openCode(page, diffroom);
   await page.keyboard.press("j");
   await page.keyboard.press("c");
 
@@ -245,8 +245,8 @@ test("c comments on all the lines of the current change", async ({ page, mex }) 
   await expect(composer(page).locator(".range-label")).toHaveText("Deleted line 23 to line 30");
 });
 
-test("in the split view a drag down the deleted side frames only that side", async ({ page, mex }) => {
-  await openCode(page, mex, "?mode=split");
+test("in the split view a drag down the deleted side frames only that side", async ({ page, diffroom }) => {
+  await openCode(page, diffroom, "?mode=split");
   const cell = (key: string) => file(page).locator(`td.num[data-line-key="${key}"]`);
   await drag(page, cell("old:23"), cell("old:25"));
 
@@ -256,8 +256,8 @@ test("in the split view a drag down the deleted side frames only that side", asy
   await expect.poll(async () => Math.abs((await box(selectionFrame(page))).x - table.x)).toBeLessThanOrEqual(2);
 });
 
-test("a past round takes no new line comments", async ({ page, mex }) => {
-  await openCode(page, mex, "?round=01");
+test("a past round takes no new line comments", async ({ page, diffroom }) => {
+  await openCode(page, diffroom, "?round=01");
   await expect(file(page).locator(".add-comment")).toHaveCount(0);
 
   await file(page).locator("tr.line td.num").first().click();
@@ -266,8 +266,8 @@ test("a past round takes no new line comments", async ({ page, mex }) => {
   await expect(selectionFrame(page)).toHaveCount(0);
 });
 
-test("selecting code text opens the line-range composer from the popover", async ({ page, mex }) => {
-  await openCode(page, mex);
+test("selecting code text opens the line-range composer from the popover", async ({ page, diffroom }) => {
+  await openCode(page, diffroom);
   const first = row(page, "new:26").locator("td.code");
   const last = row(page, "new:28").locator("td.code");
   await last.scrollIntoViewIfNeeded();
@@ -276,11 +276,11 @@ test("selecting code text opens the line-range composer from the popover", async
   await expect(composer(page).locator(".range-label")).toHaveText("Lines 26–28");
   await expect(composer(page).locator("textarea")).toBeFocused();
   await submit(page, "What happens here?");
-  expect((await mex.threads())[0].anchor).toEqual({ kind: "line", file: FILE, side: "new", line: 28, startSide: "new", startLine: 26 });
+  expect((await diffroom.threads())[0].anchor).toEqual({ kind: "line", file: FILE, side: "new", line: 28, startSide: "new", startLine: 26 });
 });
 
-test("a comment on selected code in Review is the same thread in Changes", async ({ page, mex }) => {
-  const aspect = `${mex.url}aspects/01-what-changed-since-the-last-review`;
+test("a comment on selected code in Review is the same thread in Changes", async ({ page, diffroom }) => {
+  const aspect = `${diffroom.url}aspects/01-what-changed-since-the-last-review`;
   await page.goto(aspect);
   const first = row(page, "new:26").locator("td.code");
   const last = row(page, "new:28").locator("td.code");
@@ -302,19 +302,19 @@ test("a comment on selected code in Review is the same thread in Changes", async
   await thread.locator("textarea").press("ControlOrMeta+Enter");
   await expect(thread).toContainText("Yes, it prevents cancelling a paid order.");
 
-  await page.goto(`${mex.url}code?diff=full`);
+  await page.goto(`${diffroom.url}code?diff=full`);
   await expect(page.locator("section.diff").first()).toBeVisible();
   await expect(page.getByText("Can we keep this condition?")).toHaveCount(0);
 
   await page.goto(aspect);
   await expect(below(page, "new:28").locator(".line-thread")).toContainText("Yes, it prevents cancelling a paid order.");
-  expect((await mex.threads()).map((t) => t.anchor)).toEqual([
+  expect((await diffroom.threads()).map((t) => t.anchor)).toEqual([
     { kind: "line", file: FILE, side: "new", line: 28, startSide: "new", startLine: 26 },
   ]);
 });
 
-test("Explain uses the selected deleted line in the full split diff", async ({ page, mex }) => {
-  await page.goto(`${mex.url}code?mode=split`);
+test("Explain uses the selected deleted line in the full split diff", async ({ page, diffroom }) => {
+  await page.goto(`${diffroom.url}code?mode=split`);
   const cell = page.locator('section.diff[data-path="src/ui/OrderRow.tsx"] td.code[data-line-key="old:7"]');
   await cell.scrollIntoViewIfNeeded();
   const bounds = await cell.evaluate((node) => {
@@ -329,7 +329,7 @@ test("Explain uses the selected deleted line in the full split diff", async ({ p
   await page.mouse.up();
   await page.locator(".selection-popover").getByRole("button", { name: "Explain" }).click();
   await expect(page.locator(".line-thread")).toContainText("Explain this");
-  expect((await mex.threads())[0].anchor).toEqual({
+  expect((await diffroom.threads())[0].anchor).toEqual({
     kind: "line", file: "src/ui/OrderRow.tsx", side: "old", line: 7, comparison: "full",
   });
 });

@@ -292,7 +292,7 @@ export function MarginThreads(props: {
       const want = shown?.getBoundingClientRect().top;
       return { card, want: want === undefined ? Infinity : want - base };
     }).filter(({ card }) => !card.el.hidden);
-    setHighlights("mex-quote", [...ranges.values()]);
+    setHighlights("diffroom-quote", [...ranges.values()]);
     highlightHovered();
     if (getComputedStyle(column).position === "static") {
       column.style.minHeight = "";
@@ -311,7 +311,7 @@ export function MarginThreads(props: {
     const h = hovered();
     const subject = h ? subjects.get(h) : undefined;
     const range = h && !subject ? ranges.get(h) : undefined;
-    setHighlights("mex-quote-active", range ? [range] : []);
+    setHighlights("diffroom-quote-active", range ? [range] : []);
     marked?.classList.remove("thread-subject-active");
     marked = subject;
     marked?.classList.add("thread-subject-active");
@@ -342,8 +342,8 @@ export function MarginThreads(props: {
   onCleanup(() => {
     resizes.disconnect();
     cancelAnimationFrame(frame);
-    setHighlights("mex-quote", []);
-    setHighlights("mex-quote-active", []);
+    setHighlights("diffroom-quote", []);
+    setHighlights("diffroom-quote-active", []);
     marked?.classList.remove("thread-subject-active");
   });
 

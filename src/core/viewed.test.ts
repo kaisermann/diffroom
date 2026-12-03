@@ -6,7 +6,7 @@ import { test } from "node:test";
 import { readViewed, setViewedLines, setViewed } from "./viewed.ts";
 
 function round(t: { after: (fn: () => void) => void }): string {
-  const dir = mkdtempSync(path.join(tmpdir(), "mex-viewed-"));
+  const dir = mkdtempSync(path.join(tmpdir(), "diffroom-viewed-"));
   t.after(() => rmSync(dir, { recursive: true, force: true }));
   return dir;
 }

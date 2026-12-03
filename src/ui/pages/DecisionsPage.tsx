@@ -275,7 +275,7 @@ function EmptyState(props: { branch: string | null }) {
               No decisions logged on branch <code>{branch()}</code> yet.
             </p>
             <p class="muted">
-              The mex-breadcrumbs plugin (alpha) logs them in projects that enable it: <code>/plugin install mex-breadcrumbs@mex --scope project</code>. With it
+              The diffroom-breadcrumbs plugin (alpha) logs them in projects that enable it: <code>/plugin install diffroom-breadcrumbs@diffroom --scope project</code>. With it
               on, they appear here as the agent logs them.
             </p>
           </>

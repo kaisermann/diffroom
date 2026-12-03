@@ -9,7 +9,7 @@ const patch = (text: string) => `diff --git a/file.txt b/file.txt\nnew file mode
 const aspect = "# Question\n\nA delayed explanation.\n\n---\n\nDetails.\n";
 
 test("late aspects stay in their historical round and cannot write to recreated or different rounds", async () => {
-  const cwd = await mkdtemp(path.join(tmpdir(), "mex-publication-"));
+  const cwd = await mkdtemp(path.join(tmpdir(), "diffroom-publication-"));
   const run = (args: string[], input?: string) =>
     spawnSync(process.execPath, [cli, ...args], { cwd, input, encoding: "utf8" });
   const start = (target: string, text: string, ...options: string[]) => {

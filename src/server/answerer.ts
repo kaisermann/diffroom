@@ -40,12 +40,12 @@ interface Job {
 /**
  * Answers the comments of a review in a headless agent session of its own, so
  * that an answer shows up in the thread while it is being written: the main
- * agent's answer arrives whole, as one `mex answer` call. The session gets the
+ * agent's answer arrives whole, as one `diffroom answer` call. The session gets the
  * round (the diff, the aspects, the earlier discussion, the logged decisions)
  * once and then every comment as a message; its reply is the answer.
  *
  * When the session cannot be started or fails on a comment, that comment goes
- * back to the main agent's `mex wait` and the next one gets a new session
+ * back to the main agent's `diffroom wait` and the next one gets a new session
  * (the failure may be passing: a lapsed login, a rate limit). After
  * `MAX_FAILURES` failures in a row the answerer gives up and all comments go
  * to the main agent. The reviewer is told either way (`Comments.handBack`,
@@ -134,7 +134,7 @@ export class Answerer {
       const reason = (err as Error).message.trim().split("\n")[0].slice(0, MAX_REASON);
       const last = ++this.failures >= MAX_FAILURES;
       if (last) this.off = reason;
-      this.log(`mex: the streaming answerer failed${last ? " again and gave up, the agent answers the comments from here" : ", the agent answers this comment"}: ${(err as Error).message}`);
+      this.log(`diffroom: the streaming answerer failed${last ? " again and gave up, the agent answers the comments from here" : ", the agent answers this comment"}: ${(err as Error).message}`);
       return reason;
     }
   }

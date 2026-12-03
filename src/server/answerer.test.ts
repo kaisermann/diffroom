@@ -11,7 +11,7 @@ const anchor = { kind: "line", file: "a.txt", side: "new", line: 1 } as const;
 
 /** A review with one round, an answerer on `reply` sessions, and what those sessions were asked. */
 async function setup(reply: (text: string, onText: (soFar: string) => void, onActivity: (activity: string) => void) => Promise<string>) {
-  const projectDir = await mkdtemp(path.join(tmpdir(), "mex-"));
+  const projectDir = await mkdtemp(path.join(tmpdir(), "diffroom-"));
   const reviewDir = path.join(projectDir, ".mex", "reviews", "t");
   const roundDir = path.join(reviewDir, "01");
   await mkdir(path.join(roundDir, "aspects"), { recursive: true });
@@ -172,7 +172,7 @@ test("a session that starts but answers nothing does not start the count again",
   for (const q of ["one", "two", "three"]) {
     comments.comment(q, { anchor });
     assert.equal(await text(comments.wait(2_000)), q);
-    // The agent's next `mex wait` starts a new session, and that works.
+    // The agent's next `diffroom wait` starts a new session, and that works.
     answerer.warm("01");
     await new Promise((r) => setTimeout(r, 50));
   }
