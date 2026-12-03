@@ -108,7 +108,7 @@ test("gives a summary item its title line and likelihood mark, keeping the text"
 test("leaves a mermaid block as a diagram for the UI to draw, outside the quotable text", () => {
   const a = parseAspect("04-x", "# Q\n\ns\n\n---\n\n```mermaid\nflowchart LR\n  a --> b[\"<x>\"]\n```\n\n```ts\nconst a = 1;\n```\n", diff);
   const html = a.details.flatMap((b) => (b.type === "html" ? [b.html] : [])).join("");
-  assert.match(html, /<div class="diagram" data-unquoted><pre><code>flowchart LR\n {2}a --&gt; b\[&quot;&lt;x&gt;&quot;\]<\/code><\/pre><\/div>/);
+  assert.match(html, /<div class="diagram" data-unquoted><pre><code class="language-mermaid">flowchart LR\n {2}a --&gt; b\[&quot;&lt;x&gt;&quot;\]<\/code><\/pre><\/div>/);
   assert.match(html, /<pre><code class="language-ts">/);
 });
 

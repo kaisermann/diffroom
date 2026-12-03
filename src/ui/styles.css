@@ -616,26 +616,6 @@ code {
 .prose .likelihood-possible {
   --dot: var(--severe);
 }
-/*
- * A diagram (a ```mermaid block, drawn by diagrams.ts in the page's colours). Its source shows only when it
- * could not be drawn, as the code it is.
- */
-.prose .diagram {
-  margin: 0 0 1em;
-  overflow-x: auto;
-}
-/* Not part of the explanation's text (data-unquoted): a selection leaves its labels out. Its source, when shown, can be copied. */
-.prose .diagram svg {
-  user-select: none;
-}
-.prose .diagram svg {
-  display: block;
-  max-width: 100%;
-  height: auto;
-}
-.prose .diagram:not(.diagram-failed) pre {
-  display: none;
-}
 /* A table in an explanation: hairlines between rows, quiet column heads; a wide one scrolls inside the text. */
 .prose table {
   display: block;
@@ -691,6 +671,9 @@ code {
   border-radius: var(--radius);
 }
 .prose .mermaid-image {
+  display: block;
+  max-width: 100%;
+  height: auto;
   margin-block: var(--space-4);
 }
 

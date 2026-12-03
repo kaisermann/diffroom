@@ -13,6 +13,7 @@ const diagram = [
 ].join("\n");
 
 test("Mermaid fences render in Review and alongside a saved answer in Changes", async ({ page, diffroom }) => {
+  await page.emulateMedia({ colorScheme: "light" });
   const run = (args: string[], input: string) => {
     const result = spawnSync(process.execPath, [path.resolve("dist/cli.js"), ...args], { input, encoding: "utf8" });
     expect(result.status, result.stderr).toBe(0);
@@ -32,6 +33,13 @@ test("Mermaid fences render in Review and alongside a saved answer in Changes", 
   await expect(page).toHaveURL(new RegExp(`/aspects/${aspect.replace(/\.md$/, "")}$`));
   const image = page.getByRole("img", { name: description });
   await expect.poll(() => image.evaluate((img: HTMLImageElement) => img.naturalWidth)).toBeGreaterThan(0);
+  const diagramColors = async () => decodeURIComponent(await image.getAttribute("src") ?? "").match(/#[a-f0-9]{6}\b/gi);
+  const lightColors = await diagramColors();
+  expect(lightColors?.length).toBeGreaterThan(0);
+  await page.getByRole("button", { name: "Theme: System" }).click();
+  await page.getByRole("menuitemradio", { name: "Dark" }).click();
+  await expect.poll(diagramColors).not.toEqual(lightColors);
+  await expect(image).toBeVisible();
   await expect(page.getByRole("img", { name: "The API replies with the outcome." })).toBeVisible();
   await expect(page.locator("pre > code.language-mermaid")).toContainText("this is not a sequence");
   await expect(page.locator("pre > code.language-js")).toHaveText(/const other = 1;/);

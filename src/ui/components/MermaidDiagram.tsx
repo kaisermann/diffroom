@@ -1,9 +1,13 @@
 import { Show, createResource } from "solid-js";
 import { renderMermaid } from "../mermaid.ts";
+import { isDarkTheme } from "../theme.ts";
 
 /** Renders the diagram as an image. Evidence links belong to the review UI. */
 export function MermaidDiagram(props: { source: string; description: string }) {
-  const [image] = createResource(() => props.source, renderMermaid);
+  const [image] = createResource(
+    () => ({ source: props.source, dark: isDarkTheme() }),
+    ({ source, dark }) => renderMermaid(source, dark),
+  );
   return (
     <Show
       when={image.state === "ready" && image()}

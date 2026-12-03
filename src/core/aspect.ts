@@ -50,12 +50,10 @@ function aspectMarked(aspectId: string, mediaUrl: string, query: string, part: {
         const id = n === 1 ? base : `${base}-${n}`;
         return `<h${depth} id="${escapeHtml(id)}">${this.parser.parseInline(tokens)}</h${depth}>\n`;
       },
-      // A ```mermaid block is a diagram: the UI draws it from this source (ui/diagrams.ts), and a
-      // source it cannot draw stays readable as code. Only in aspects: a comment is rendered again
-      // with every word of an answer being written. Not part of the text a comment can quote.
+      // Prose renders Mermaid fences. Keep diagram source out of quotes in aspect text.
       code({ text, lang }) {
         if (lang?.trim() !== "mermaid") return false;
-        return `<div class="diagram" data-unquoted><pre><code>${escapeHtml(text)}</code></pre></div>\n`;
+        return `<div class="diagram" data-unquoted><pre><code class="language-mermaid">${escapeHtml(text)}</code></pre></div>\n`;
       },
       // An item of a summary list, `- [Title](#section): what it costs` with an optional
       // `Likely: why` paragraph: the title gets a line of its own and the likelihood a mark.

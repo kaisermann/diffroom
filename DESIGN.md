@@ -100,7 +100,7 @@ own at 500, the text under it, and its likelihood as a dot and a label (red for 
 grey for Unlikely) before the explanation in the secondary tone. No bullets. Tables in an explanation are
 14/20 with 12px column heads in the secondary tone and hairlines between rows, no outer border.
 
-Diagrams (a `mermaid` block, drawn by `src/ui/diagrams.ts`) take the page's colours: subtle fills, grey
+Diagrams (a `mermaid` block, drawn by `src/ui/mermaid.ts`) take the page's colours: subtle fills, grey
 borders, lines in the secondary tone, Geist at 14px, flat with no shadows. They are redrawn when the theme
 changes. Mermaid is loaded only on a page that has a diagram.
 
