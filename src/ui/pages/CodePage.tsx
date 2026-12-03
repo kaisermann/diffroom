@@ -282,6 +282,15 @@ export function CodePage() {
     track();
   };
 
+  /** Collapses a completed file without closing an unsent comment. */
+  const afterHunkViewed = (file: DiffFile, hasDraft: boolean) => {
+    if (hasDraft || !viewed.isViewed(file)) {
+      setOpen(file, true);
+      return;
+    }
+    if (isOpen(file)) toggleOpen(file);
+  };
+
   const select = (file: DiffFile) => {
     setOpen(file, true);
     nav.showFile(file.path);
@@ -642,8 +651,7 @@ export function CodePage() {
                   wholeChange={whole()}
                   open={isOpen(file)}
                   onToggle={() => toggleOpen(file)}
-                  // The file stays open when its last hunk is ticked: it is being read, and collapsing it would move the page.
-                  onHunkViewed={() => setOpen(file, true)}
+                  onHunkViewed={(hasDraft) => afterHunkViewed(file, hasDraft)}
                   actions={
                     <label class="viewed-toggle" classList={{ checked: viewed.isViewed(file) }} title="Mark as viewed (v)">
                       <input type="checkbox" checked={viewed.isViewed(file)} onChange={() => toggleViewed(file)} />
