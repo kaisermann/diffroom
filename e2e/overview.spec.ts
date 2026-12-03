@@ -33,19 +33,23 @@ test("the Home replay shows why the same action can end differently", async ({ p
   const screen = state.getByRole("figure");
   await expect(screen).toContainText("Order #42 · Sketch");
   await expect(screen).toContainText("Cancel order 42?");
+  const choices = replay.getByRole("group", { name: "Choose when the payment arrives" });
+  const ordinary = choices.getByRole("radio", { name: "No payment before confirmation" });
+  const paid = choices.getByRole("radio", { name: "Payment arrives during confirmation" });
+  expect((await choices.boundingBox())!.y).toBeLessThan((await state.boundingBox())!.y);
   const advance = replay.getByRole("button", { name: /^(Next:|Start over)/ });
   await expect(advance).toHaveAccessibleName("Next: Confirm cancellation");
-  await advance.focus();
+  await ordinary.focus();
+  await page.keyboard.press("Tab");
+  await expect(advance).toBeFocused();
   await page.keyboard.press("Enter");
   await expect(advance).toBeFocused();
   await expect(advance).toHaveAccessibleName("Start over");
   await expect(screen).toContainText("Cancelled");
   await expect(state).toContainText("API returns true");
 
-  const ordinary = replay.getByRole("radio", { name: "No payment before confirmation" });
   await ordinary.focus();
   await page.keyboard.press("ArrowRight");
-  const paid = replay.getByRole("radio", { name: "Payment arrives during confirmation" });
   await expect(paid).toBeChecked();
   await expect(state).toContainText("matches zero rows");
   await replay.getByRole("button", { name: "Payment arrives", exact: true }).click();
