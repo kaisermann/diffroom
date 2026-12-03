@@ -1,0 +1,17 @@
+{
+  "name": "diffroom",
+  "description": "Diffroom: review code changes by aspects in a local web UI",
+  "version": "0.2.0-1a1a2a9",
+  "author": {
+    "name": "Ivan Buryak"
+  },
+  "homepage": "https://github.com/kaisermann/diffroom#readme",
+  "repository": "https://github.com/kaisermann/diffroom",
+  "license": "MIT",
+  "keywords": [
+    "code-review",
+    "pull-request",
+    "diff",
+    "explain"
+  ]
+}

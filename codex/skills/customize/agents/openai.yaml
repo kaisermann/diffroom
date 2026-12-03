@@ -1,0 +1,5 @@
+interface:
+  display_name: "Customize Diffroom"
+  short_description: "Copy the diffroom prompts into the project for editing"
+policy:
+  allow_implicit_invocation: false

@@ -1,0 +1,4 @@
+#!/bin/sh
+# Entry point of the diffroom-breadcrumbs plugin: ${CLAUDE_PLUGIN_ROOT}/bin/breadcrumbs <command>.
+# dist/breadcrumbs.js is built by `pnpm run build` in the diffroom checkout.
+exec node "$(dirname "$0")/../dist/breadcrumbs.js" "$@"

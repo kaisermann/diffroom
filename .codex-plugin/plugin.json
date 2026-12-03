@@ -1,0 +1,28 @@
+{
+  "name": "diffroom",
+  "version": "0.2.0-1a1a2a9",
+  "description": "Diffroom: review code changes by aspects in a local web UI",
+  "author": {
+    "name": "Ivan Buryak"
+  },
+  "license": "MIT",
+  "repository": "https://github.com/kaisermann/diffroom",
+  "keywords": [
+    "code review",
+    "pull request",
+    "diff",
+    "explain"
+  ],
+  "skills": "./codex/skills/",
+  "interface": {
+    "displayName": "Diffroom",
+    "shortDescription": "Review code changes by aspects in a local web UI",
+    "developerName": "Ivan Buryak",
+    "category": "Developer Tools",
+    "defaultPrompt": [
+      "$diffroom:diffroom uncommitted changes",
+      "$diffroom:diffroom this branch",
+      "$diffroom:diffroom last 3 commits"
+    ]
+  }
+}
