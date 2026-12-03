@@ -15,11 +15,11 @@ export type { Alternative, Breadcrumb, BreadcrumbSource } from "./types.ts";
  *
  *   .mex/breadcrumbs/<branch>.jsonl   one Breadcrumb per line, oldest first
  *
- * Entries come from the mex-breadcrumbs plugin (plugins/breadcrumbs), which a
+ * Entries come from the diffroom-breadcrumbs plugin (plugins/breadcrumbs), which a
  * project opts into by enabling it: its hooks log AskUserQuestion answers and
  * approved plans with no help from the model, and the agent itself logs what
  * only it knows about (`breadcrumbs log`): answers given in plain discussion
- * and defaults it chose on its own. The mex review UI reads the log
+ * and defaults it chose on its own. The diffroom review UI reads the log
  * (core/decisions.ts).
  *
  * This module is bundled into the plugin as a standalone file: it must not

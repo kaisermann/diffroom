@@ -1,5 +1,5 @@
 {
-  "description": "mex breadcrumbs: log the decisions that steer an implementation (see src/core/hooks.ts)",
+  "description": "diffroom breadcrumbs: log the decisions that steer an implementation (see src/core/hooks.ts)",
   "hooks": {
     "SessionStart": [
       { "hooks": [{ "type": "command", "command": "\"${CLAUDE_PLUGIN_ROOT}/bin/breadcrumbs\" hook", "timeout": 10 }] }

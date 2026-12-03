@@ -107,10 +107,10 @@ export function CodePage() {
   };
   const anyOpen = () => files().some(isOpen);
 
-  const [sidebar, setSidebar] = createSignal(stored("mex.sidebar") !== "closed");
-  const [width, setWidth] = createSignal(Number(stored("mex.sidebarWidth")) || 300);
-  createEffect(() => store("mex.sidebar", sidebar() ? "open" : "closed"));
-  createEffect(() => store("mex.sidebarWidth", String(width())));
+  const [sidebar, setSidebar] = createSignal(stored("diffroom.sidebar") !== "closed");
+  const [width, setWidth] = createSignal(Number(stored("diffroom.sidebarWidth")) || 300);
+  createEffect(() => store("diffroom.sidebar", sidebar() ? "open" : "closed"));
+  createEffect(() => store("diffroom.sidebarWidth", String(width())));
 
   let root!: HTMLDivElement;
   let main!: HTMLDivElement;

@@ -9,7 +9,7 @@ import { appendBreadcrumbs, breadcrumbsLocation, breadcrumbsName, readBreadcrumb
 import { breadcrumbsFromToolUse, runHook } from "./hooks.ts";
 
 async function project() {
-  const dir = await mkdtemp(path.join(tmpdir(), "mex-"));
+  const dir = await mkdtemp(path.join(tmpdir(), "diffroom-"));
   await git(dir, ["init", "-q", "-b", "feat/decisions"]);
   await git(dir, ["config", "user.email", "t@example.com"]);
   await git(dir, ["config", "user.name", "t"]);
@@ -42,7 +42,7 @@ test("nothing is logged on a detached HEAD or outside git", async () => {
   assert.deepEqual(await breadcrumbsLocation(dir), { projectDir: await realpath(dir), branch: null, file: null });
   assert.equal(await appendBreadcrumbs(dir, [{ source: "default", question: "Q", answer: "A" }]), null);
   assert.equal(existsSync(path.join(dir, ".mex")), false);
-  assert.equal(await breadcrumbsLocation(await mkdtemp(path.join(tmpdir(), "mex-"))), null);
+  assert.equal(await breadcrumbsLocation(await mkdtemp(path.join(tmpdir(), "diffroom-"))), null);
 });
 
 test("branch names map one-to-one to file names", () => {
@@ -54,7 +54,7 @@ test("branch names map one-to-one to file names", () => {
 });
 
 test("lines that are not valid entries are skipped, the rest of the log is kept", async () => {
-  const dir = await mkdtemp(path.join(tmpdir(), "mex-"));
+  const dir = await mkdtemp(path.join(tmpdir(), "diffroom-"));
   const file = path.join(dir, "log.jsonl");
   const ok = (id: string) => JSON.stringify({ id, time: "t", source: "default", question: "Q", answer: "A" });
   await writeFile(file, [ok("1"), `{"id":"2","quest`, "null", "{}", `{"id":"3","time":"t","source":"plan","question":"Q"}`, `{"id":"4","time":"t","source":"default","question":"Q","answer":"A","alternatives":"B"}`, ok("5")].join("\n") + "\n");
@@ -130,5 +130,5 @@ test("runHook: PostToolUse writes to the log of the event's cwd; SessionStart ad
   const start: any = await runHook({ hook_event_name: "SessionStart", cwd: dir }, "/my plugins/bin/breadcrumbs");
   assert.equal(start.hookSpecificOutput.hookEventName, "SessionStart");
   assert.match(start.hookSpecificOutput.additionalContext, /^"\/my plugins\/bin\/breadcrumbs" log <<'EOF'$/m);
-  assert.equal(await runHook({ hook_event_name: "SessionStart", cwd: await mkdtemp(path.join(tmpdir(), "mex-")) }, "/p/bin/breadcrumbs"), null, "nothing outside git");
+  assert.equal(await runHook({ hook_event_name: "SessionStart", cwd: await mkdtemp(path.join(tmpdir(), "diffroom-")) }, "/p/bin/breadcrumbs"), null, "nothing outside git");
 });

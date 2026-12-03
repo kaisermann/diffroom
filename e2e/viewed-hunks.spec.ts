@@ -21,14 +21,14 @@ async function saved(page: Page, action: () => Promise<unknown>) {
 
 const line = (page: Page, key: string) => file(page).first().locator(`tr.line[data-line-key="${key}"]`);
 
-test("a hunk viewed in a snippet is marked on the Code page, and the other way round", async ({ page, mex }) => {
-  await page.goto(`${mex.url}aspects/03-changes-nobody-asked-for`);
+test("a hunk viewed in a snippet is marked on the Code page, and the other way round", async ({ page, diffroom }) => {
+  await page.goto(`${diffroom.url}aspects/03-changes-nobody-asked-for`);
   await expect(hunkViewed(page)).not.toBeChecked();
   await saved(page, () => hunkViewed(page).check());
   await expect(line(page, "new:13")).toHaveClass(/\bviewed\b/);
 
   // The Code page shows the whole hunk: the part read in the snippet is marked, the hunk stays open.
-  await page.goto(`${mex.url}code?diff=round`);
+  await page.goto(`${diffroom.url}code?diff=round`);
   await expect(line(page, "new:13")).toHaveClass(/\bviewed\b/);
   await expect(line(page, "old:12")).toHaveClass(/\bviewed\b/);
   await expect(line(page, "new:6")).not.toHaveClass(/\bviewed\b/);
@@ -42,28 +42,28 @@ test("a hunk viewed in a snippet is marked on the Code page, and the other way r
   await expect(file(page)).toHaveClass(/\bcollapsed\b/);
 
   // The snippet of the rest of the hunk is viewed now, after a reload as well.
-  await page.goto(`${mex.url}aspects/04-what-needs-another-look`);
+  await page.goto(`${diffroom.url}aspects/04-what-needs-another-look`);
   await expect(hunkViewed(page)).toBeChecked();
   await expect(line(page, "new:6")).toHaveClass(/\bviewed\b/);
 
   await saved(page, () => hunkViewed(page).uncheck());
   await expect(line(page, "new:6")).not.toHaveClass(/\bviewed\b/);
-  await page.goto(`${mex.url}code?diff=round&mode=split`);
+  await page.goto(`${diffroom.url}code?diff=round&mode=split`);
   await expect(hunkViewed(page)).toHaveJSProperty("indeterminate", true);
   await expect(file(page).locator("tr.line.viewed")).toHaveCount(1); // lines 12 -> 13, side by side
 });
 
-test("a file with every hunk viewed counts as viewed", async ({ page, mex }) => {
+test("a file with every hunk viewed counts as viewed", async ({ page, diffroom }) => {
 
   // Both changes of the file are read in snippets, on two pages of the review.
-  await page.goto(`${mex.url}aspects/03-changes-nobody-asked-for`);
+  await page.goto(`${diffroom.url}aspects/03-changes-nobody-asked-for`);
   await saved(page, () => hunkViewed(page).check());
-  await page.goto(`${mex.url}aspects/04-what-needs-another-look`);
+  await page.goto(`${diffroom.url}aspects/04-what-needs-another-look`);
   await saved(page, () => hunkViewed(page).check());
   await expect(line(page, "new:6")).toHaveClass(/\bviewed\b/);
 
   // On the Code page the file is viewed: counted, ticked in the tree, collapsed.
-  await page.goto(`${mex.url}code?diff=round`);
+  await page.goto(`${diffroom.url}code?diff=round`);
   await expect(fileViewed(page)).toBeChecked();
   await expect(page.getByText("1 / 2 viewed").first()).toBeVisible();
   await expect(page.locator(".tree-file.viewed")).toHaveCount(1);
@@ -87,7 +87,7 @@ test("a file with every hunk viewed counts as viewed", async ({ page, mex }) => 
   await expect(page.locator(".celebration")).toHaveCount(0);
 });
 
-test("a tick taken back at once stays taken back", async ({ page, mex }) => {
+test("a tick taken back at once stays taken back", async ({ page, diffroom }) => {
   // The answer to the first request comes after the second one was sent.
   let first = true;
   await page.route(/\/api\/viewed\/lines\?round=02$/, async (route) => {
@@ -97,7 +97,7 @@ test("a tick taken back at once stays taken back", async ({ page, mex }) => {
     if (slow) await new Promise((resolve) => setTimeout(resolve, 400));
     await route.fulfill({ response });
   });
-  await page.goto(`${mex.url}aspects/03-changes-nobody-asked-for`);
+  await page.goto(`${diffroom.url}aspects/03-changes-nobody-asked-for`);
   await hunkViewed(page).check();
   await hunkViewed(page).uncheck();
   await page.waitForTimeout(800);
@@ -105,9 +105,9 @@ test("a tick taken back at once stays taken back", async ({ page, mex }) => {
   await expect(line(page, "new:13")).not.toHaveClass(/\bviewed\b/);
 });
 
-test("marks made after switching rounds are kept under the files of the round shown", async ({ page, mex }) => {
+test("marks made after switching rounds are kept under the files of the round shown", async ({ page, diffroom }) => {
   // Round 01 has five files, the live round two of them with other changes: the page reuses what it has of them.
-  await page.goto(`${mex.url}code?round=01`);
+  await page.goto(`${diffroom.url}code?round=01`);
   await expect(page.locator("section.diff")).toHaveCount(5);
   await page.locator(".round-picker").selectOption("02");
   await page.getByRole("button", { name: "Since round 1" }).click();

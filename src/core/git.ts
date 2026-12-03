@@ -16,7 +16,7 @@ export async function currentBranch(cwd: string): Promise<string | null> {
   return (await git(cwd, ["branch", "--show-current"]).catch(() => "")).trim() || null;
 }
 
-/** Where reviews are kept, relative to the directory `mex` runs in. */
+/** Where reviews are kept, relative to the directory `diffroom` runs in. */
 export const REVIEWS_DIR = ".mex/reviews";
 
 /** Pseudo revision for the working tree: tracked files, staged or not, and untracked ones that are not ignored. */
@@ -35,10 +35,10 @@ export async function resolveCommit(cwd: string, rev: string): Promise<string> {
 }
 
 const SNAPSHOT_IDENTITY = {
-  GIT_AUTHOR_NAME: "mex",
-  GIT_AUTHOR_EMAIL: "mex@localhost",
-  GIT_COMMITTER_NAME: "mex",
-  GIT_COMMITTER_EMAIL: "mex@localhost",
+  GIT_AUTHOR_NAME: "diffroom",
+  GIT_AUTHOR_EMAIL: "diffroom@localhost",
+  GIT_COMMITTER_NAME: "diffroom",
+  GIT_COMMITTER_EMAIL: "diffroom@localhost",
 };
 
 /**
@@ -48,14 +48,14 @@ const SNAPSHOT_IDENTITY = {
  * stash list and the working tree are not touched. The index starts as a copy
  * of the real one, which keeps git from rehashing unchanged files.
  *
- * Left out, besides what git ignores: mex's own review directories (at any
+ * Left out, besides what git ignores: diffroom's own review directories (at any
  * depth: `cwd` may be a subdirectory, where the `info/exclude` entry does not
  * reach) and untracked nested repositories, which git could only add as a
  * gitlink, or not at all while they have no commit.
  */
 async function snapshotWorktree(cwd: string): Promise<string> {
   const head = await resolveCommit(cwd, "HEAD");
-  const tmp = await mkdtemp(path.join(tmpdir(), "mex-index-"));
+  const tmp = await mkdtemp(path.join(tmpdir(), "diffroom-index-"));
   try {
     const env = { ...SNAPSHOT_IDENTITY, GIT_INDEX_FILE: path.join(tmp, "index") };
     const index = path.resolve(cwd, (await git(cwd, ["rev-parse", "--git-path", "index"])).trim());
@@ -73,7 +73,7 @@ async function snapshotWorktree(cwd: string): Promise<string> {
     await git(cwd, ["add", "--all", "--", ":(top)", ...skip], env);
     const tree = (await git(cwd, ["write-tree"], env)).trim();
     if (tree === (await git(cwd, ["rev-parse", `${head}^{tree}`])).trim()) return head;
-    return (await git(cwd, ["commit-tree", tree, "-p", head, "-m", "mex: working tree snapshot"], env)).trim();
+    return (await git(cwd, ["commit-tree", tree, "-p", head, "-m", "diffroom: working tree snapshot"], env)).trim();
   } finally {
     await rm(tmp, { recursive: true, force: true });
   }
@@ -172,7 +172,7 @@ async function replayedTree(cwd: string, commit: string, oldBase: string, newBas
     if (parents.length !== 1) return null;
     const tree = (await git(cwd, ["merge-tree", "--write-tree", "--no-messages", `--merge-base=${parents[0]}`, onto, picked]).catch(() => "")).trim();
     if (!OBJECT_ID.test(tree)) return null;
-    onto = (await git(cwd, ["commit-tree", tree, "-p", onto, "-m", "mex: replayed commit"], SNAPSHOT_IDENTITY)).trim();
+    onto = (await git(cwd, ["commit-tree", tree, "-p", onto, "-m", "diffroom: replayed commit"], SNAPSHOT_IDENTITY)).trim();
   }
   return treeOf(cwd, onto);
 }

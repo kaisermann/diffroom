@@ -1,13 +1,13 @@
 {
-  "name": "mex",
+  "name": "diffroom",
   "version": "0.2.0",
   "private": true,
-  "description": "Martian Explainer: a skill and local UI for reviewing code changes by aspects",
+  "description": "Diffroom: a skill and local UI for reviewing code changes by aspects",
   "license": "MIT",
   "type": "module",
   "engines": { "node": ">=20" },
   "packageManager": "pnpm@12.16.1",
-  "bin": { "mex": "./bin/mex" },
+  "bin": { "diffroom": "./bin/diffroom" },
   "scripts": {
     "install:local": "bash scripts/install-local.sh",
     "dev:local": "npm exec --yes --package=\"$(node -p 'require(\"./package.json\").packageManager')\" -c 'pnpm install --frozen-lockfile && pnpm run dev'",
@@ -21,8 +21,8 @@
     "typecheck": "tsc --noEmit",
     "test": "node --test --experimental-strip-types src/**/*.test.ts",
     "test:e2e": "playwright test",
-    "codex:install": "pnpm run build && codex plugin marketplace add \"$PWD\" && codex plugin remove mex@mex && codex plugin add mex@mex",
-    "codex:uninstall": "codex plugin remove mex@mex && (codex plugin marketplace remove mex || true)"
+    "codex:install": "pnpm run build && codex plugin marketplace add \"$PWD\" && codex plugin remove diffroom@diffroom && codex plugin add diffroom@diffroom",
+    "codex:uninstall": "codex plugin remove diffroom@diffroom && (codex plugin marketplace remove diffroom || true)"
   },
   "devDependencies": {
     "@playwright/test": "^1.64.1",

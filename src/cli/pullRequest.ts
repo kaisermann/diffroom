@@ -29,6 +29,7 @@ export async function fetchPullRequest(url: string) {
   }
 
   const data = process.env.XDG_DATA_HOME || path.join(homedir(), ".local", "share");
+  // Keep the Git store in place so saved PR rounds still resolve their commits.
   const projectDir = path.resolve(data, "mex", "github", owner, repo);
   await mkdir(projectDir, { recursive: true, mode: 0o700 });
   await git(projectDir, ["init", "--quiet"]);

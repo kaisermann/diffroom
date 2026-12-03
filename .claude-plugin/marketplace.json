@@ -1,19 +1,19 @@
 {
-  "name": "mex",
-  "description": "Martian Explainer: review code changes by aspects in a local web UI. Add it with: /plugin marketplace add evilmartians/martian-explainer",
+  "name": "diffroom",
+  "description": "Diffroom: review code changes by aspects in a local web UI. Add it with: /plugin marketplace add kaisermann/diffroom",
   "owner": {
     "name": "Ivan Buryak"
   },
   "plugins": [
     {
-      "name": "mex",
-      "description": "Martian Explainer: review code changes by aspects in a local web UI",
-      "source": { "source": "github", "repo": "evilmartians/martian-explainer", "ref": "plugin" }
+      "name": "diffroom",
+      "description": "Diffroom: review code changes by aspects in a local web UI",
+      "source": { "source": "github", "repo": "kaisermann/diffroom", "ref": "plugin" }
     },
     {
-      "name": "mex-breadcrumbs",
-      "description": "Alpha: log the decisions behind a change for the mex Decisions page. Install it only per project (--scope project or --scope local): installed for your user it runs in every project and session, untested.",
-      "source": { "source": "git-subdir", "url": "evilmartians/martian-explainer", "path": "plugins/breadcrumbs", "ref": "plugin" }
+      "name": "diffroom-breadcrumbs",
+      "description": "Alpha: log the decisions behind a change for the diffroom Decisions page. Install it only per project (--scope project or --scope local): installed for your user it runs in every project and session, untested.",
+      "source": { "source": "git-subdir", "url": "kaisermann/diffroom", "path": "plugins/breadcrumbs", "ref": "plugin" }
     }
   ]
 }

@@ -1,7 +1,7 @@
 import { expect, test } from "./fixtures.ts";
 
-test("pending line and file comments stay unsent until submitted together", async ({ page, mex }) => {
-  await page.goto(`${mex.url}code?diff=round`);
+test("pending line and file comments stay unsent until submitted together", async ({ page, diffroom }) => {
+  await page.goto(`${diffroom.url}code?diff=round`);
   const file = page.locator('section.diff[data-path="src/api/orders.ts"]');
   await file.locator('tr.line[data-line-key="new:24"] td.num').first().click();
   const composer = page.locator(".line-composer");
@@ -12,8 +12,8 @@ test("pending line and file comments stay unsent until submitted together", asyn
   await file.locator(".file-threads textarea").fill("Cover the empty result.");
   await file.getByRole("button", { name: "Add to review" }).click();
   await expect(page.getByRole("button", { name: "Pending review (2)" })).toBeVisible();
-  expect(await mex.threads()).toEqual([]);
-  expect(await (await page.request.get(`${mex.url}api/wait?timeout=10`)).json()).toEqual({ type: "timeout" });
+  expect(await diffroom.threads()).toEqual([]);
+  expect(await (await page.request.get(`${diffroom.url}api/wait?timeout=10`)).json()).toEqual({ type: "timeout" });
 
   await page.reload();
   await page.getByRole("button", { name: "Pending review (2)" }).click();
@@ -26,7 +26,7 @@ test("pending line and file comments stay unsent until submitted together", asyn
   await dialog.getByRole("button", { name: "Submit review" }).click();
   await expect(page.getByText(/Review finished and saved/)).toBeVisible();
 
-  const event = await (await page.request.get(`${mex.url}api/wait?timeout=100`)).json();
+  const event = await (await page.request.get(`${diffroom.url}api/wait?timeout=100`)).json();
   expect(event).toMatchObject({
     type: "finished",
     note: "Review these together.",
@@ -35,5 +35,5 @@ test("pending line and file comments stay unsent until submitted together", asyn
       { anchor: { kind: "file", file: "src/api/orders.ts" }, text: "Cover the empty result." },
     ] },
   });
-  expect(await (await page.request.get(`${mex.url}api/wait?timeout=10`)).json()).toEqual({ type: "timeout" });
+  expect(await (await page.request.get(`${diffroom.url}api/wait?timeout=10`)).json()).toEqual({ type: "timeout" });
 });

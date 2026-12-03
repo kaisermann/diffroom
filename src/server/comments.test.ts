@@ -9,7 +9,7 @@ import { readThreadsFile } from "../core/threads.ts";
 const anchor = { kind: "line", file: "a.txt", side: "new", line: 1 } as const;
 
 test("a comment made after an abandoned wait reaches the next wait", async () => {
-  const comments = new Comments(await mkdtemp(path.join(tmpdir(), "mex-")));
+  const comments = new Comments(await mkdtemp(path.join(tmpdir(), "diffroom-")));
   const gone = new AbortController();
   const abandoned = comments.wait(10_000, gone.signal);
   gone.abort();
@@ -21,7 +21,7 @@ test("a comment made after an abandoned wait reaches the next wait", async () =>
 });
 
 test("an event that could not be delivered is handed out again", async () => {
-  const comments = new Comments(await mkdtemp(path.join(tmpdir(), "mex-")));
+  const comments = new Comments(await mkdtemp(path.join(tmpdir(), "diffroom-")));
   comments.comment("why?", { anchor });
   const lost = await comments.wait(1_000);
   comments.undeliver(lost);
@@ -29,7 +29,7 @@ test("an event that could not be delivered is handed out again", async () => {
 });
 
 test("finishing hands the final note to the agent and saves it", async () => {
-  const dir = await mkdtemp(path.join(tmpdir(), "mex-"));
+  const dir = await mkdtemp(path.join(tmpdir(), "diffroom-"));
   const comments = new Comments(dir);
   comments.finish("  Looks good, ship it after the rename.  ");
   assert.deepEqual(await comments.wait(1_000), { type: "finished", note: "Looks good, ship it after the rename." });
@@ -37,13 +37,13 @@ test("finishing hands the final note to the agent and saves it", async () => {
 });
 
 test("finishing without a note sends a plain finished event", async () => {
-  const comments = new Comments(await mkdtemp(path.join(tmpdir(), "mex-")));
+  const comments = new Comments(await mkdtemp(path.join(tmpdir(), "diffroom-")));
   comments.finish("   ");
   assert.deepEqual(await comments.wait(1_000), { type: "finished" });
 });
 
 test("saved pending comments survive restart and bypass the streaming answerer", async () => {
-  const dir = await mkdtemp(path.join(tmpdir(), "mex-"));
+  const dir = await mkdtemp(path.join(tmpdir(), "diffroom-"));
   const original = new Comments(dir);
   const first = original.addPending("keep this", { anchor });
   const other = original.addPending("remove this", { anchor });
@@ -61,7 +61,7 @@ test("saved pending comments survive restart and bypass the streaming answerer",
 });
 
 test("with an answerer, comments go to it and the agent still gets the finish", async () => {
-  const comments = new Comments(await mkdtemp(path.join(tmpdir(), "mex-")));
+  const comments = new Comments(await mkdtemp(path.join(tmpdir(), "diffroom-")));
   comments.comment("asked before", { anchor });
   const taken: string[] = [];
   comments.answerWith((e) => taken.push(e.text));
@@ -75,7 +75,7 @@ test("with an answerer, comments go to it and the agent still gets the finish", 
 });
 
 test("a comment the answerer hands back reaches the agent, and the page is told why until it is answered", async () => {
-  const comments = new Comments(await mkdtemp(path.join(tmpdir(), "mex-")));
+  const comments = new Comments(await mkdtemp(path.join(tmpdir(), "diffroom-")));
   const taken: string[] = [];
   comments.answerWith((e) => (e.text === "first" ? comments.handBack(e, "no login") : taken.push(e.text)));
   const thread = comments.comment("first", { anchor });
@@ -88,7 +88,7 @@ test("a comment the answerer hands back reaches the agent, and the page is told 
 });
 
 test("once the answerer has stopped answering, comments reach the agent and the page is told why", async () => {
-  const comments = new Comments(await mkdtemp(path.join(tmpdir(), "mex-")));
+  const comments = new Comments(await mkdtemp(path.join(tmpdir(), "diffroom-")));
   comments.answerWith(() => assert.fail("not for the answerer"));
   comments.stopAnswering("no login");
   comments.comment("first", { anchor });
@@ -98,7 +98,7 @@ test("once the answerer has stopped answering, comments reach the agent and the 
 });
 
 test("a draft reaches the UI rendered, with the comment it answers, and not after the answer", async () => {
-  const comments = new Comments(await mkdtemp(path.join(tmpdir(), "mex-")));
+  const comments = new Comments(await mkdtemp(path.join(tmpdir(), "diffroom-")));
   comments.answerWith(() => {});
   const thread = comments.comment("why?", { anchor });
   const drafts: unknown[] = [];
@@ -114,7 +114,7 @@ test("a draft reaches the UI rendered, with the comment it answers, and not afte
 });
 
 test("until the answer has words, the UI is told what the answerer is doing", async () => {
-  const comments = new Comments(await mkdtemp(path.join(tmpdir(), "mex-")));
+  const comments = new Comments(await mkdtemp(path.join(tmpdir(), "diffroom-")));
   comments.answerWith(() => {});
   const thread = comments.comment("why?", { anchor });
   const drafts: Array<{ html: string; activity?: string }> = [];
@@ -130,7 +130,7 @@ test("until the answer has words, the UI is told what the answerer is doing", as
 });
 
 test("an answer's `@change` lines are kept out of the thread and noted as the changes it asks for", async () => {
-  const dir = await mkdtemp(path.join(tmpdir(), "mex-"));
+  const dir = await mkdtemp(path.join(tmpdir(), "diffroom-"));
   const comments = new Comments(dir);
   const { id } = comments.comment("rename it to bar", { anchor });
   await comments.wait(1_000);
@@ -161,7 +161,7 @@ test("an answer's `@change` lines are kept out of the thread and noted as the ch
 });
 
 test("an answer being written is shown without its `@change` lines", async () => {
-  const comments = new Comments(await mkdtemp(path.join(tmpdir(), "mex-")));
+  const comments = new Comments(await mkdtemp(path.join(tmpdir(), "diffroom-")));
   comments.answerWith(() => {});
   const { id } = comments.comment("rename it", { anchor });
   const drafts: string[] = [];
@@ -174,7 +174,7 @@ test("an answer being written is shown without its `@change` lines", async () =>
 });
 
 test("finishing tells the agent what the threads asked for, to compare with the note", async () => {
-  const comments = new Comments(await mkdtemp(path.join(tmpdir(), "mex-")));
+  const comments = new Comments(await mkdtemp(path.join(tmpdir(), "diffroom-")));
   const { id } = comments.comment("rename it and add a test", { anchor });
   await comments.wait(1_000);
   comments.answer(id, "Noted.\n@change: Rename it.\n@change: Add a test.");

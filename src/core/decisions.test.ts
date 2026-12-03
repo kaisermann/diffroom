@@ -9,7 +9,7 @@ import { appendBreadcrumbs } from "./breadcrumbs.ts";
 import { loadDecisions } from "./decisions.ts";
 
 async function project() {
-  const dir = await mkdtemp(path.join(tmpdir(), "mex-"));
+  const dir = await mkdtemp(path.join(tmpdir(), "diffroom-"));
   await git(dir, ["init", "-q", "-b", "feat/decisions"]);
   await git(dir, ["config", "user.email", "t@example.com"]);
   await git(dir, ["config", "user.name", "t"]);
@@ -43,7 +43,7 @@ test("a round shows the log of the branch it was started on, wherever HEAD is no
 });
 
 test("a target without a project reads the breadcrumbs.jsonl next to its rounds", async () => {
-  const targetDir = await mkdtemp(path.join(tmpdir(), "mex-"));
+  const targetDir = await mkdtemp(path.join(tmpdir(), "diffroom-"));
   await mkdir(path.join(targetDir, "01"));
   assert.deepEqual(await loadDecisions(targetDir, "01"), { branch: null, entries: [] });
   await writeFile(path.join(targetDir, "breadcrumbs.jsonl"), JSON.stringify({ id: "1", time: "", source: "plan", question: "Use `x`?", answer: "A", alternatives: [{ option: "*B*" }], details: "# Plan" }) + "\n");

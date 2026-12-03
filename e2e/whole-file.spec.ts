@@ -11,8 +11,8 @@ const file = (page: Page) => page.locator(`section.diff[data-path="${FILE}"]`);
 const lines = (page: Page) => file(page).locator("tr.line");
 const hunks = (page: Page) => file(page).locator("tr.hunk");
 
-test("Whole file shows every line of the file, Changes goes back to the hunks", async ({ page, mex }) => {
-  await page.goto(`${mex.url}code?diff=round`);
+test("Whole file shows every line of the file, Changes goes back to the hunks", async ({ page, diffroom }) => {
+  await page.goto(`${diffroom.url}code?diff=round`);
   await expect(hunks(page).first()).toBeVisible();
   await expect(file(page).locator('tr.line[data-line-key="new:1"]')).toHaveCount(0);
 
@@ -29,8 +29,8 @@ test("Whole file shows every line of the file, Changes goes back to the hunks", 
   expect(await lines(page).count()).toBeLessThan(whole);
 });
 
-test("f switches between the changes and whole files", async ({ page, mex }) => {
-  await page.goto(`${mex.url}code?diff=round`);
+test("f switches between the changes and whole files", async ({ page, diffroom }) => {
+  await page.goto(`${diffroom.url}code?diff=round`);
   await expect(hunks(page).first()).toBeVisible();
   await page.keyboard.press("f");
   await expect(file(page).locator('tr.line[data-line-key="new:1"]')).toBeVisible();
@@ -38,14 +38,14 @@ test("f switches between the changes and whole files", async ({ page, mex }) => 
   await expect(file(page).locator('tr.line[data-line-key="new:1"]')).toHaveCount(0);
 });
 
-test("a file without its full version says why it stays in hunks", async ({ page, mex }) => {
+test("a file without its full version says why it stays in hunks", async ({ page, diffroom }) => {
   // As the server sends a file whose version on disk does not match the diff.
   await page.route("**/api/review*", async (route) => {
     const body = await (await route.fetch()).json();
     for (const f of [...body.diff, ...(body.fullDiff ?? [])]) if (f.path === FILE) delete f.lineCount;
     await route.fulfill({ json: body });
   });
-  await page.goto(`${mex.url}code?context=file`);
+  await page.goto(`${diffroom.url}code?context=file`);
   await expect(hunks(page).first()).toBeVisible();
   await expect(file(page).locator(".diff-note")).toContainText("the full file is not available");
 
@@ -53,9 +53,9 @@ test("a file without its full version says why it stays in hunks", async ({ page
   await expect(file(page).locator(".diff-note")).toHaveCount(0);
 });
 
-test("a failed load of the whole file says so", async ({ page, mex }) => {
+test("a failed load of the whole file says so", async ({ page, diffroom }) => {
   await page.route("**/api/source*", (route) => route.fulfill({ status: 500, json: { error: "boom" } }));
-  await page.goto(`${mex.url}code?context=file`);
+  await page.goto(`${diffroom.url}code?context=file`);
   const error = file(page).getByText("Cannot show the whole file: boom");
   await expect(error).toHaveCount(1);
   await expect(error).toBeVisible();
@@ -65,16 +65,16 @@ test("a failed load of the whole file says so", async ({ page, mex }) => {
   await expect(error).toHaveCount(0);
 });
 
-test("a deleted file shows no note in Whole file", async ({ page, mex }) => {
-  await page.goto(`${mex.url}code?context=file&diff=full`);
+test("a deleted file shows no note in Whole file", async ({ page, diffroom }) => {
+  await page.goto(`${diffroom.url}code?context=file&diff=full`);
   const deleted = page.locator('section.diff[data-path="src/ui/legacy.css"]');
   await expect(deleted.locator("tr.line").first()).toBeVisible();
   await expect(deleted.locator(".diff-note")).toHaveCount(0);
 });
 
-test("a failed expand says so in the row that was clicked, and only there", async ({ page, mex }) => {
+test("a failed expand says so in the row that was clicked, and only there", async ({ page, diffroom }) => {
   await page.route("**/api/source*", (route) => route.fulfill({ status: 500, json: { error: "boom" } }));
-  await page.goto(`${mex.url}code?diff=round`);
+  await page.goto(`${diffroom.url}code?diff=round`);
   // The hunk's header row and the trailing row below it, which expands down to the end of the file.
   await expect(hunks(page)).toHaveCount(2);
   await hunks(page).last().getByTitle(/^Expand (down|all)$/).click();

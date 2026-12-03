@@ -21,7 +21,7 @@ import { openClaude } from "./claudeSession.ts";
 import { openCodex } from "./codexSession.ts";
 import type { OpenSession } from "./session.ts";
 
-/** The agents whose headless session can answer comments, by the name `mex serve --agent` takes. */
+/** The agents whose headless session can answer comments, by the name `diffroom serve --agent` takes. */
 export const AGENTS: Record<string, OpenSession> = { claude: openClaude, codex: openCodex };
 
 export interface ServerOptions {
@@ -38,16 +38,16 @@ export interface ServerOptions {
   /**
    * The agent running the review (a key of `AGENTS`): comments are answered by
    * a headless session of it, streamed into the thread (see answerer.ts).
-   * Absent: by the agent's own `mex wait` loop.
+   * Absent: by the agent's own `diffroom wait` loop.
    */
   agent?: string;
-  /** The process of the agent running the review, when `mex serve` found it: its exit is shown in the UI. */
+  /** The process of the agent running the review, when `diffroom serve` found it: its exit is shown in the UI. */
   agentPid?: number;
   /** See `FINISH_GRACE_MS`; shorter in tests. */
   finishGraceMs?: number;
 }
 
-/** Written next to the rounds so the other `mex` commands can find the server. */
+/** Written next to the rounds so the other `diffroom` commands can find the server. */
 export interface ServerInfo {
   port: number;
   pid: number;
@@ -57,10 +57,10 @@ export interface ServerInfo {
 export const SERVER_INFO_FILE = "server.json";
 
 /**
- * After "Finish review" the agent takes the `finished` event and runs `mex stop`.
- * When no `mex wait` has taken the event for this long, nobody will, and the
+ * After "Finish review" the agent takes the `finished` event and runs `diffroom stop`.
+ * When no `diffroom wait` has taken the event for this long, nobody will, and the
  * server closes itself. Long enough for an agent that is in the middle of
- * answering a comment or of writing an aspect to come back to `mex wait`.
+ * answering a comment or of writing an aspect to come back to `diffroom wait`.
  */
 const FINISH_GRACE_MS = 5 * 60_000;
 
@@ -72,7 +72,7 @@ export function defaultUiDir(): string {
 
 /**
  * Serves every round of a target. The latest round is live: comments go to
- * it and the agent's `mex wait` reads from it. Earlier rounds are read-only.
+ * it and the agent's `diffroom wait` reads from it. Earlier rounds are read-only.
  */
 export async function startServer(opts: ServerOptions): Promise<ServerInfo> {
   const state = new TargetState(opts.reviewDir);
@@ -90,8 +90,8 @@ export async function startServer(opts: ServerOptions): Promise<ServerInfo> {
           open: AGENTS[opts.agent],
           reviewDir: opts.reviewDir,
           projectDir,
-          model: process.env.MEX_ANSWER_MODEL || undefined,
-          log: path.join(tmpdir(), `mex-answerer-${process.pid}.log`),
+          model: process.env.DIFFROOM_ANSWER_MODEL || undefined,
+          log: path.join(tmpdir(), `diffroom-answerer-${process.pid}.log`),
         })
       : null;
   const commentsOf = (round: string) => {
@@ -122,7 +122,7 @@ export async function startServer(opts: ServerOptions): Promise<ServerInfo> {
   });
   // Nothing tells the server that the agent has exited or gone silent, so it looks.
   let shownAgentState = agentState();
-  /** "Finish review" was pressed: when, and whether a `mex wait` has taken the event. */
+  /** "Finish review" was pressed: when, and whether a `diffroom wait` has taken the event. */
   let finish: { at: number; taken: boolean } | null = null;
   const writableRound = (expected: unknown) => {
     const round = latest();
@@ -132,7 +132,7 @@ export async function startServer(opts: ServerOptions): Promise<ServerInfo> {
   };
   setInterval(() => {
     const now = agentState();
-    // The agent that would run `mex stop` has exited, or never came for the event. Looked at
+    // The agent that would run `diffroom stop` has exited, or never came for the event. Looked at
     // on every tick and not once at the finish: the agent may exit, or prove to be alive, after it.
     if (finish && (agent.exited() || (!finish.taken && Date.now() - finish.at > (opts.finishGraceMs ?? FINISH_GRACE_MS)))) return void shutdown();
     if (now === shownAgentState) return;
@@ -243,12 +243,12 @@ export async function startServer(opts: ServerOptions): Promise<ServerInfo> {
         const body = await readJson<{ note?: unknown; round?: unknown }>(req);
         commentsOf(writableRound(body.round ?? latest())).finish(typeof body.note === "string" ? body.note : undefined);
         answerer?.stop();
-        // The agent that takes the `finished` event runs `mex stop`; the interval above closes the server when there is none.
+        // The agent that takes the `finished` event runs `diffroom stop`; the interval above closes the server when there is none.
         finish ??= { at: Date.now(), taken: false };
         return json(res, { ok: true });
       }
       if (route === "POST /api/agent") {
-        // `mex serve` found this server running: the agent that ran it is the one to watch now.
+        // `diffroom serve` found this server running: the agent that ran it is the one to watch now.
         const body = await readJson<{ pid?: unknown }>(req);
         agent.register(typeof body.pid === "number" ? body.pid : undefined);
         sse.broadcast("threads", {});
@@ -263,7 +263,7 @@ export async function startServer(opts: ServerOptions): Promise<ServerInfo> {
         const gone = new AbortController();
         res.on("close", () => gone.abort());
         const event = await comments.wait(timeout, gone.signal);
-        // The agent's `mex wait` went away (interrupted or killed) while waiting.
+        // The agent's `diffroom wait` went away (interrupted or killed) while waiting.
         if (gone.signal.aborted) return comments.undeliver(event);
         if (event.type === "finished" && finish && !finish.taken) {
           finish.taken = true;
@@ -309,7 +309,7 @@ export async function startServer(opts: ServerOptions): Promise<ServerInfo> {
     setInterval(() => {
       if (sse.size > 0) idleSince = Date.now();
       else if (Date.now() - idleSince > opts.idleTimeoutMs) {
-        console.error("mex: no open pages for a while, shutting down");
+        console.error("diffroom: no open pages for a while, shutting down");
         void shutdown();
       }
     }, 30_000).unref();
@@ -480,7 +480,7 @@ async function serveStatic(uiDir: string, pathname: string, res: http.ServerResp
   }
   if (!existsSync(file)) {
     res.writeHead(500, { "Content-Type": "text/plain" });
-    res.end(`UI not built: ${uiDir} is missing. Run \`pnpm run build\` in the mex checkout.`);
+    res.end(`UI not built: ${uiDir} is missing. Run \`pnpm run build\` in the diffroom checkout.`);
     return;
   }
   res.writeHead(200, { "Content-Type": MIME[path.extname(file)] ?? "application/octet-stream" });

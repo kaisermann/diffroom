@@ -1,7 +1,7 @@
 // What the agent that runs the review is doing, as far as the server can
 // tell. The agent never reports to the server while it writes the aspects, so
-// this is put together from what can be observed: its `mex wait` calls, its
-// process (when `mex serve` could find it) and the files it writes.
+// this is put together from what can be observed: its `diffroom wait` calls, its
+// process (when `diffroom serve` could find it) and the files it writes.
 
 import { execFileSync } from "node:child_process";
 import path from "node:path";
@@ -11,9 +11,9 @@ import type { AgentState } from "../core/types.ts";
 export const AGENT_SILENT_MS = 10 * 60_000;
 
 export interface AgentSigns {
-  /** The agent has called `mex wait` recently. */
+  /** The agent has called `diffroom wait` recently. */
   waiting: boolean;
-  /** When `mex wait` was last called; 0 = never. */
+  /** When `diffroom wait` was last called; 0 = never. */
   lastWait: number;
 }
 
@@ -32,7 +32,7 @@ export class AgentWatch {
     this.lastWork = this.now();
   }
 
-  /** An agent (re)opened the review: `mex serve` on a server that already runs. */
+  /** An agent (re)opened the review: `diffroom serve` on a server that already runs. */
   register(pid: number | undefined) {
     this.pid = pid;
     this.work();
@@ -51,7 +51,7 @@ export class AgentWatch {
   state(signs: AgentSigns): AgentState {
     if (signs.waiting) return "waiting";
     if (this.exited()) return "gone";
-    // It was in its `mex wait` loop and left it without doing anything since.
+    // It was in its `diffroom wait` loop and left it without doing anything since.
     if (signs.lastWait > this.lastWork) return "silent";
     return this.now() - this.lastWork > this.silentMs ? "silent" : "working";
   }

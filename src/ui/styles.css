@@ -1,4 +1,4 @@
-/* Geist, bundled in ./fonts (SIL OFL, see fonts/LICENSE.txt): mex runs on localhost and must not need a font CDN. */
+/* Geist, bundled in ./fonts (SIL OFL, see fonts/LICENSE.txt): diffroom runs on localhost and must not need a font CDN. */
 @font-face {
   font-family: "Geist";
   src: url("./fonts/Geist-Variable.woff2") format("woff2");
@@ -735,10 +735,10 @@ code {
 
 /* Comments */
 
-::highlight(mex-quote) {
+::highlight(diffroom-quote) {
   background: var(--attention-bg);
 }
-::highlight(mex-quote-active) {
+::highlight(diffroom-quote-active) {
   background: var(--quote-active-bg);
 }
 

@@ -6,8 +6,8 @@ import { expect, test } from "./fixtures.ts";
 // The Decisions page lists the fixture's decision log (fixtures/sample/breadcrumbs.jsonl):
 // an approved plan, an asked question, two agent's calls and a discussed one.
 
-test("decisions are collapsed questions that expand to the decision and why", async ({ page, mex }) => {
-  await page.goto(`${mex.url}decisions`);
+test("decisions are collapsed questions that expand to the decision and why", async ({ page, diffroom }) => {
+  await page.goto(`${diffroom.url}decisions`);
   await expect(page.getByRole("link", { name: /Decisions\s*5/ })).toBeVisible();
   const decisions = page.locator("details.decision");
   await expect(decisions).toHaveCount(5);
@@ -24,8 +24,8 @@ test("decisions are collapsed questions that expand to the decision and why", as
   await expect(page).toHaveURL(/\/code#file-src:2Fapi:2Forders\.ts$/);
 });
 
-test("the filter narrows to one source, Expand all opens what is shown", async ({ page, mex }) => {
-  await page.goto(`${mex.url}decisions`);
+test("the filter narrows to one source, Expand all opens what is shown", async ({ page, diffroom }) => {
+  await page.goto(`${diffroom.url}decisions`);
   await page.getByRole("button", { name: /agent's call\s*2/ }).click();
   const decisions = page.locator("details.decision");
   await expect(decisions).toHaveCount(2);
@@ -41,22 +41,22 @@ test("the filter narrows to one source, Expand all opens what is shown", async (
   await expect(decisions).toHaveCount(5);
 });
 
-test("an approved plan shows the plan itself", async ({ page, mex }) => {
-  await page.goto(`${mex.url}decisions`);
+test("an approved plan shows the plan itself", async ({ page, diffroom }) => {
+  await page.goto(`${diffroom.url}decisions`);
   const plan = page.locator("details.decision.source-plan");
   await plan.locator("summary").click();
   await expect(plan.locator(".decision-details h1")).toHaveText("Order statuses and cancelling pending orders");
   await expect(plan.getByText("Decision", { exact: true })).toHaveCount(0);
 });
 
-test("without logged decisions there is no Decisions link; the page itself says why", async ({ page, mex }) => {
-  await rm(path.join(mex.dir, "breadcrumbs.jsonl"));
-  await page.goto(mex.url);
+test("without logged decisions there is no Decisions link; the page itself says why", async ({ page, diffroom }) => {
+  await rm(path.join(diffroom.dir, "breadcrumbs.jsonl"));
+  await page.goto(diffroom.url);
   await expect(page.locator(".aspect-card").first()).toBeVisible();
   await expect(page.locator(".topbar-nav").getByRole("link", { name: /^Changes/ })).toBeVisible();
   await expect(page.getByRole("link", { name: /Decisions/ })).toHaveCount(0);
 
-  await page.goto(`${mex.url}decisions`);
+  await page.goto(`${diffroom.url}decisions`);
   // The fixture has no project, so no branch.
   await expect(page.getByText("This review has no decision log.")).toBeVisible();
 });
@@ -81,8 +81,8 @@ async function select(page: Page, el: Locator) {
   await page.mouse.up();
 }
 
-test("Discuss starts a thread on the decision as a whole, beside it", async ({ page, mex }) => {
-  await page.goto(`${mex.url}decisions`);
+test("Discuss starts a thread on the decision as a whole, beside it", async ({ page, diffroom }) => {
+  await page.goto(`${diffroom.url}decisions`);
   const refund = page.locator("details.decision", { hasText: REFUND.question });
   // Only an expanded decision shows the button: the collapsed list stays plain.
   await expect(refund.getByRole("button", { name: "Discuss" })).toBeHidden();
@@ -96,15 +96,15 @@ test("Discuss starts a thread on the decision as a whole, beside it", async ({ p
 
   const thread = page.locator(".margin-card .thread");
   await expect(thread).toContainText("Is skipping the refund safe to ship?");
-  expect((await mex.threads()).map((t) => t.anchor)).toEqual([{ kind: "decision", decision: REFUND.id, question: REFUND.question }]);
+  expect((await diffroom.threads()).map((t) => t.anchor)).toEqual([{ kind: "decision", decision: REFUND.id, question: REFUND.question }]);
   // The card sits at the height of its decision.
   // (once placed: the card slides there)
   const offset = async () => Math.abs((await page.locator(".margin-card").boundingBox())!.y - (await refund.boundingBox())!.y);
   await expect.poll(offset).toBeLessThan(2);
 });
 
-test("a selected piece of a decision is commented on or explained", async ({ page, mex }) => {
-  await page.goto(`${mex.url}decisions`);
+test("a selected piece of a decision is commented on or explained", async ({ page, diffroom }) => {
+  await page.goto(`${diffroom.url}decisions`);
   const refund = page.locator("details.decision", { hasText: REFUND.question });
 
   await expect(page.getByRole("button", { name: "Finish review" })).toBeVisible();
@@ -144,17 +144,17 @@ test("a selected piece of a decision is commented on or explained", async ({ pag
   await card.getByRole("button", { name: "Cancel" }).click();
   await expect(page.locator("details.decision")).toHaveCount(1);
 
-  const anchors = (await mex.threads()).map((t) => t.anchor);
+  const anchors = (await diffroom.threads()).map((t) => t.anchor);
   expect(anchors[0]).toEqual({ kind: "decision", decision: REFUND.id, question: REFUND.question, quote: REFUND.question });
   expect(anchors[1]).toMatchObject({ kind: "decision", decision: REFUND.id, quote: expect.stringContaining("a TODO marks where the payments call goes") });
 });
 
-test("Conversations lists a thread on a decision and leads to it, through the filter", async ({ page, mex }) => {
+test("Conversations lists a thread on a decision and leads to it, through the filter", async ({ page, diffroom }) => {
   const anchor = { kind: "decision", decision: RELOAD.id, question: RELOAD.question, quote: "one source of truth" };
-  const res = await fetch(`${mex.url}api/threads`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ anchor, text: "For which list?", round: "02" }) });
+  const res = await fetch(`${diffroom.url}api/threads`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ anchor, text: "For which list?", round: "02" }) });
   expect(res.ok).toBe(true);
 
-  await page.goto(`${mex.url}decisions`);
+  await page.goto(`${diffroom.url}decisions`);
   await page.getByRole("button", { name: /agent's call\s*2/ }).click();
   await expect(page.locator(".margin-card")).toHaveCount(0);
 
@@ -176,7 +176,7 @@ test("Conversations lists a thread on a decision and leads to it, through the fi
   await expect(reload.getByText("one source of truth")).toBeVisible();
 
   // From another page too.
-  await page.goto(mex.url);
+  await page.goto(diffroom.url);
   await page.getByRole("button", { name: /^Conversations/ }).click();
   await popup.locator(".threads-item").click();
   await expect(page).toHaveURL(/\/decisions$/);

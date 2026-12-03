@@ -1,7 +1,7 @@
 import { appendBreadcrumbs, breadcrumbsLocation, type Alternative, type BreadcrumbInput } from "./breadcrumbs.ts";
 
 /**
- * Claude Code hooks of the mex-breadcrumbs plugin (plugins/breadcrumbs/hooks/hooks.json
+ * Claude Code hooks of the diffroom-breadcrumbs plugin (plugins/breadcrumbs/hooks/hooks.json
  * runs `breadcrumbs hook` with the event as JSON on stdin). They load only in
  * projects that enabled the plugin:
  *
@@ -78,7 +78,7 @@ export function breadcrumbsFromToolUse(event: HookEvent): BreadcrumbInput[] {
 /** `command` is the path of the plugin's bin/breadcrumbs; it is shown double-quoted when it has whitespace. */
 export function sessionContext(command: string): string {
   if (/\s/.test(command)) command = `"${command}"`;
-  return `mex breadcrumbs: this project keeps a log of the decisions that steer an implementation, so the code review can check them. Whenever you settle an open question while working on the code (the user answered it in conversation or while planning, or you picked a default on your own: behaviour in an edge case, naming, a data shape, a library, error handling, what is in or out of scope), log it right away:
+  return `diffroom breadcrumbs: this project keeps a log of the decisions that steer an implementation, so the code review can check them. Whenever you settle an open question while working on the code (the user answered it in conversation or while planning, or you picked a default on your own: behaviour in an edge case, naming, a data shape, a library, error handling, what is in or out of scope), log it right away:
 
 ${command} log <<'EOF'
 {"source": "default", "question": "...", "answer": "...", "reason": "...", "alternatives": [{"option": "...", "note": "why not"}], "files": ["src/..."]}

@@ -5,7 +5,7 @@ import path from "node:path";
 import { expect, test } from "./fixtures.ts";
 
 test("full review opens Changes, publishes written Review, and resumes the same round", async ({ page }) => {
-  const cwd = await mkdtemp(path.join(tmpdir(), "mex-full-review-"));
+  const cwd = await mkdtemp(path.join(tmpdir(), "diffroom-full-review-"));
   const cli = path.resolve("dist/cli.js");
   const patch = "diff --git a/file.txt b/file.txt\nnew file mode 100644\n--- /dev/null\n+++ b/file.txt\n@@ -0,0 +1 @@\n+example\n";
   const run = (args: string[], input?: string) =>

@@ -1,6 +1,6 @@
 You are explaining a code change to a reviewer who has not seen it yet. The reviewer is an experienced engineer on this project; do not explain the language or the framework, explain *this change*.
 
-For each aspect below write one markdown file (the exact file names are printed by `mex start`) in this format:
+For each aspect below write one markdown file (the exact file names are printed by `diffroom start`) in this format:
 
 ```
 # <the aspect question, verbatim>

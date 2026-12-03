@@ -29,7 +29,7 @@ export function MainPage() {
       {(r) => (
         <div class="with-margin" ref={root}>
           <div class="aspects" ref={list}>
-            {/* `mex serve` opens such a round on its Code page; an old link or the round picker may still lead here. */}
+            {/* `diffroom serve` opens such a round on its Code page; an old link or the round picker may still lead here. */}
             <Show when={r().round.diffOnly}>
               <p class="muted">
                 This is a diff-only review: no explanation was written for it. <A href={review.link("/code")}>Read the code diff</A>
@@ -71,7 +71,7 @@ export function MainPage() {
                           {p().left} of {p().total} {plural(p().total)} {p().left === 1 ? "was" : "were"} not written.
                         </strong>{" "}
                         <span class="muted">
-                          {p().stopped === "gone" ? "Its session has ended." : "It has not written anything for a while."} Run <code>/mex rerun</code> to
+                          {p().stopped === "gone" ? "Its session has ended." : "It has not written anything for a while."} Run <code>/diffroom rerun</code> to
                           write the review again.
                         </span>
                       </div>

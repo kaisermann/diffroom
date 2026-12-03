@@ -89,7 +89,7 @@ export function parseThreadRef(text: string): { round: string; id: number } | nu
 
 /**
  * The threads of a round, and its final note, as markdown for the agent:
- * `previous.md` and `mex threads`. The note is the list of changes to make,
+ * `previous.md` and `diffroom threads`. The note is the list of changes to make,
  * so the reader is told what a thread's requested change is worth without it.
  */
 export function formatThreads(round: string, threads: Thread[], note?: string, submitted?: PendingReviewComment[]): string {

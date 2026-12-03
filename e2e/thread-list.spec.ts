@@ -2,7 +2,7 @@ import { execFileSync } from "node:child_process";
 import { cp } from "node:fs/promises";
 import path from "node:path";
 import type { Page } from "@playwright/test";
-import { expect, test, type Mex } from "./fixtures.ts";
+import { expect, test, type Diffroom } from "./fixtures.ts";
 import type { Anchor } from "../src/core/types.ts";
 
 // All comment threads in one place: the "Conversations" popup in the header and
@@ -17,13 +17,13 @@ const menu = (page: Page) => page.getByRole("button", { name: /^Conversations/ }
 const popup = (page: Page) => page.locator(".threads-popup");
 const thread = (page: Page, id: number) => page.locator(`[data-thread-id="${id}"]`);
 
-async function comment(mex: Mex, anchor: Anchor, text: string) {
-  const res = await fetch(`${mex.url}api/threads`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ anchor, text, round: "02" }) });
+async function comment(diffroom: Diffroom, anchor: Anchor, text: string) {
+  const res = await fetch(`${diffroom.url}api/threads`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ anchor, text, round: "02" }) });
   expect(res.ok).toBe(true);
 }
 
-test("the header lists the threads of the round; a line thread opens on the Code page", async ({ page, mex }) => {
-  await page.goto(`${mex.url}?round=01`);
+test("the header lists the threads of the round; a line thread opens on the Code page", async ({ page, diffroom }) => {
+  await page.goto(`${diffroom.url}?round=01`);
   await expect(menu(page)).toContainText("3");
   await menu(page).click();
   await expect(popup(page).locator(".threads-item")).toHaveCount(3);
@@ -40,8 +40,8 @@ test("the header lists the threads of the round; a line thread opens on the Code
   await expect(thread(page, 7)).toContainText("Ask for confirmation before cancelling");
 });
 
-test("a thread on text opens on its aspect page, expanded", async ({ page, mex }) => {
-  await page.goto(`${mex.url}code?round=01`);
+test("a thread on text opens on its aspect page, expanded", async ({ page, diffroom }) => {
+  await page.goto(`${diffroom.url}code?round=01`);
   await menu(page).click();
   await popup(page).locator(".threads-item", { hasText: "The query is now assembled" }).click();
   await expect(page).toHaveURL(new RegExp(`/aspects/${ASPECT}\\?round=01`));
@@ -55,11 +55,11 @@ test("a thread on text opens on its aspect page, expanded", async ({ page, mex }
   await expect(thread(page, 4)).toBeInViewport({ ratio: 1 });
 });
 
-test("a thread visible on the current page is focused without leaving it", async ({ page, mex }) => {
-  await page.goto(mex.url);
+test("a thread visible on the current page is focused without leaving it", async ({ page, diffroom }) => {
+  await page.goto(diffroom.url);
   const card = page.locator(".aspect-card").first();
   const quote = (await card.locator(".prose p").first().innerText()).slice(0, 30).trim();
-  await comment(mex, { kind: "text", aspect: (await card.getAttribute("data-aspect"))!, quote }, "What does this mean?");
+  await comment(diffroom, { kind: "text", aspect: (await card.getAttribute("data-aspect"))!, quote }, "What does this mean?");
   await expect(page.locator(".margin-card")).toBeVisible();
 
   await menu(page).click();
@@ -68,10 +68,10 @@ test("a thread visible on the current page is focused without leaving it", async
   expect(new URL(page.url()).pathname).toBe("/");
 });
 
-test("focusing a thread uncovers its file: collapsed, filtered out, in the whole-change view", async ({ page, mex }) => {
+test("focusing a thread uncovers its file: collapsed, filtered out, in the whole-change view", async ({ page, diffroom }) => {
   const file = "src/ui/OrderRow.tsx";
-  await comment(mex, { kind: "file", file }, "Is this row still used anywhere else?");
-  await page.goto(`${mex.url}code?diff=full`);
+  await comment(diffroom, { kind: "file", file }, "Is this row still used anywhere else?");
+  await page.goto(`${diffroom.url}code?diff=full`);
   const section = page.locator(`section.diff[data-path="${file}"]`);
   await section.locator(".diff-header").click();
   await expect(section).toHaveClass(/collapsed/);
@@ -85,10 +85,10 @@ test("focusing a thread uncovers its file: collapsed, filtered out, in the whole
   await expect(section.locator(".file-threads")).toContainText("Is this row still used anywhere else?");
 });
 
-test("the full diff has its own file and line conversations and sends the bot the full patch", async ({ page, mex }) => {
+test("the full diff has its own file and line conversations and sends the bot the full patch", async ({ page, diffroom }) => {
   const file = "src/ui/OrderRow.tsx";
-  await comment(mex, { kind: "line", file, side: "old", line: 12 }, "Incremental question");
-  await page.goto(`${mex.url}code`);
+  await comment(diffroom, { kind: "line", file, side: "old", line: 12 }, "Incremental question");
+  await page.goto(`${diffroom.url}code`);
   const migration = page.locator('section.diff[data-path="db/migrations/20240501_add_order_status.sql"]');
   await migration.getByRole("button", { name: "Comment on file" }).click();
   await migration.locator(".file-threads textarea").fill("Why a migration?");
@@ -103,14 +103,14 @@ test("the full diff has its own file and line conversations and sends the bot th
   await expect(lineThread.locator(".message.user")).toContainText("Why remove this row value?");
   await expect(page.getByText("Incremental question")).toHaveCount(0);
 
-  const mexCli = (...args: string[]) => execFileSync(process.execPath, ["dist/cli.js", ...args, "--review", mex.dir], { encoding: "utf8" });
+  const mexCli = (...args: string[]) => execFileSync(process.execPath, ["dist/cli.js", ...args, "--review", diffroom.dir], { encoding: "utf8" });
   const poll = () => JSON.parse(mexCli("wait", "--timeout", "1"));
   expect(poll().text).toBe("Incremental question");
   const fileEvent = poll();
   expect(fileEvent.anchor).toEqual({ kind: "file", file: "db/migrations/20240501_add_order_status.sql", comparison: "full" });
   const event = poll();
   expect(event.anchor).toEqual({ kind: "line", file, side: "old", line: 7, comparison: "full" });
-  expect(event.patch).toBe(path.join(mex.dir, "02", "full.patch"));
+  expect(event.patch).toBe(path.join(diffroom.dir, "02", "full.patch"));
   mexCli("answer", event.id, "The new value is formatted to two decimal places.");
   await expect(lineThread).toContainText("The new value is formatted to two decimal places.");
 
@@ -123,30 +123,30 @@ test("the full diff has its own file and line conversations and sends the bot th
   await expect(lineThread.locator(".thread")).toBeInViewport();
 });
 
-test("thread writes cannot target a round that has become historical", async ({ mex }) => {
+test("thread writes cannot target a round that has become historical", async ({ diffroom }) => {
   const anchor = { kind: "file", file: "src/ui/OrderRow.tsx" } as const;
-  await comment(mex, anchor, "In round two");
-  const [thread] = await mex.threads();
-  await cp(path.join(mex.dir, "02"), path.join(mex.dir, "03"), { recursive: true });
+  await comment(diffroom, anchor, "In round two");
+  const [thread] = await diffroom.threads();
+  await cp(path.join(diffroom.dir, "02"), path.join(diffroom.dir, "03"), { recursive: true });
 
   for (const [endpoint, body] of [
     ["threads", { anchor, text: "Stale comment" }],
     [`threads/${thread.id}/answer`, { text: "Stale answer" }],
   ] as const) {
-    const response = await fetch(`${mex.url}api/${endpoint}`, {
+    const response = await fetch(`${diffroom.url}api/${endpoint}`, {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ ...body, round: "02" }),
     });
     expect(response.status).toBe(409);
   }
-  expect((await mex.threads())[0].messages).toEqual(thread.messages);
+  expect((await diffroom.threads())[0].messages).toEqual(thread.messages);
 });
 
-test("Finish review holds the threads in a collapsed block and leads to them", async ({ page, mex }) => {
-  await comment(mex, { kind: "line", file: "src/api/orders.ts", side: "new", line: 24 }, "Why a doc comment here?");
-  await comment(mex, { kind: "text", aspect: (await aspectId(mex)), quote: "no such passage" }, "What does this mean?");
-  await page.goto(mex.url);
+test("Finish review holds the threads in a collapsed block and leads to them", async ({ page, diffroom }) => {
+  await comment(diffroom, { kind: "line", file: "src/api/orders.ts", side: "new", line: 24 }, "Why a doc comment here?");
+  await comment(diffroom, { kind: "text", aspect: (await aspectId(diffroom)), quote: "no such passage" }, "What does this mean?");
+  await page.goto(diffroom.url);
   await page.getByRole("button", { name: "Finish review" }).click();
   const dialog = page.getByRole("dialog");
   await dialog.locator("textarea").fill("Looks good overall.");
@@ -167,19 +167,19 @@ test("Finish review holds the threads in a collapsed block and leads to them", a
   await expect(page.getByRole("dialog").locator("textarea")).toHaveValue("Looks good overall.");
 });
 
-test("Finish review drafts the note from the changes asked for in the conversations", async ({ page, mex }) => {
+test("Finish review drafts the note from the changes asked for in the conversations", async ({ page, diffroom }) => {
   const answer = async (id: number, text: string) => {
-    const res = await fetch(`${mex.url}api/threads/${id}/answer`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ text, round: "02" }) });
+    const res = await fetch(`${diffroom.url}api/threads/${id}/answer`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ text, round: "02" }) });
     expect(res.ok).toBe(true);
   };
-  await comment(mex, { kind: "line", file: "src/api/orders.ts", side: "new", line: 24 }, "Drop this doc comment.");
-  await comment(mex, { kind: "file", file: "src/ui/OrderRow.tsx" }, "Is this row used anywhere else?");
-  const [first, second] = await mex.threads();
+  await comment(diffroom, { kind: "line", file: "src/api/orders.ts", side: "new", line: 24 }, "Drop this doc comment.");
+  await comment(diffroom, { kind: "file", file: "src/ui/OrderRow.tsx" }, "Is this row used anywhere else?");
+  const [first, second] = await diffroom.threads();
   await answer(first.id, "It would go; noted for the final note.\n\n@change: Remove the doc comment above `listOrders` in src/api/orders.ts.");
   await answer(second.id, "Only in the orders table.");
 
   // The thread shows what was noted, without the line that noted it.
-  await page.goto(`${mex.url}code?diff=round`);
+  await page.goto(`${diffroom.url}code?diff=round`);
   await expect(thread(page, first.id)).toContainText("Remove the doc comment above `listOrders`");
   await expect(thread(page, first.id)).not.toContainText("@change");
 
@@ -200,9 +200,9 @@ test("Finish review drafts the note from the changes asked for in the conversati
   await expect(note).toHaveValue(`Good to merge after this:\n\n${item}\n- Rename it to \`OrdersTableRow\`. ${where}\n`);
 });
 
-test("a past round has Finish review too, with the conversations of the latest round", async ({ page, mex }) => {
-  await comment(mex, { kind: "line", file: "src/api/orders.ts", side: "new", line: 24 }, "Why a doc comment here?");
-  await page.goto(`${mex.url}?round=01`);
+test("a past round has Finish review too, with the conversations of the latest round", async ({ page, diffroom }) => {
+  await comment(diffroom, { kind: "line", file: "src/api/orders.ts", side: "new", line: 24 }, "Why a doc comment here?");
+  await page.goto(`${diffroom.url}?round=01`);
   await page.getByRole("button", { name: "Finish review" }).click();
   const dialog = page.getByRole("dialog");
   await expect(dialog).toContainText("You are reading round 01");
@@ -216,6 +216,6 @@ test("a past round has Finish review too, with the conversations of the latest r
 });
 
 /** The first aspect of the live round. */
-async function aspectId(mex: Mex): Promise<string> {
-  return (await (await fetch(`${mex.url}api/review`)).json()).aspects[0].id;
+async function aspectId(diffroom: Diffroom): Promise<string> {
+  return (await (await fetch(`${diffroom.url}api/review`)).json()).aspects[0].id;
 }

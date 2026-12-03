@@ -6,7 +6,7 @@ import type { ViewedState } from "./types.ts";
 /**
  * `viewed.json` in a round directory: the files the reviewer has marked as
  * viewed on the Code page, and the changed lines marked as viewed hunk by
- * hunk. Kept on disk rather than in the browser because every `mex serve`
+ * hunk. Kept on disk rather than in the browser because every `diffroom serve`
  * gets a new port, and with it a new origin.
  */
 export const VIEWED_FILE = "viewed.json";

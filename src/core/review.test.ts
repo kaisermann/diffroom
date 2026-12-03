@@ -10,7 +10,7 @@ import { THREADS_FILE } from "./threads.ts";
 import { readViewed, setViewed, setViewedLines } from "./viewed.ts";
 
 async function project() {
-  const dir = await mkdtemp(path.join(tmpdir(), "mex-"));
+  const dir = await mkdtemp(path.join(tmpdir(), "diffroom-"));
   await git(dir, ["init", "-q", "-b", "main"]);
   await git(dir, ["config", "user.email", "t@example.com"]);
   await git(dir, ["config", "user.name", "t"]);
@@ -136,7 +136,7 @@ test("reuse and clear manage the generated aspects and media of the latest round
   assert.deepEqual(await readdir(path.join(round, "aspects")), []);
   assert.deepEqual(await readdir(path.join(round, "media")), []);
 
-  await assert.rejects(startReview({ ...opts, projectDir: await mkdtemp(path.join(tmpdir(), "mex-")), reuse: true }), /Nothing to reuse/);
+  await assert.rejects(startReview({ ...opts, projectDir: await mkdtemp(path.join(tmpdir(), "diffroom-")), reuse: true }), /Nothing to reuse/);
 });
 
 test("a round's source/ snapshot gives the full files, as for the fixture review", async () => {
@@ -176,7 +176,7 @@ test("the working tree snapshot includes untracked files, but not ignored ones, 
   assert.doesNotMatch(inc, /^\+brand new$/m, "the untracked file was part of round 01's snapshot");
 });
 
-test("the working tree snapshot leaves out mex's reviews when run from a subdirectory", async () => {
+test("the working tree snapshot leaves out diffroom's reviews when run from a subdirectory", async () => {
   const { dir, opts } = await project();
   const sub = path.join(dir, "packages", "app");
   await mkdir(sub, { recursive: true });
