@@ -9,9 +9,7 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { REVIEWS_DIR, aspectSpecs, currentTarget, listRounds, roundInfo, startReview, type StartResult } from "../core/review.ts";
 import { checkAspect } from "../core/aspect.ts";
-import { parseDiff } from "../core/diff.ts";
-import { checkOverview, prepareHome, publishMap, type Overview } from "../core/overview.ts";
-import { issueSource, patchHash, publicationPatch, publishArtifact } from "../core/publication.ts";
+import { issueSource, publicationPatch, publishArtifact } from "../core/publication.ts";
 import { formatThreads, readThreadsFile } from "../core/threads.ts";
 import { MAIN, WORKTREE } from "../core/git.ts";
 import { startServer, defaultUiDir, AGENTS, SERVER_INFO_FILE, type ServerInfo } from "../server/index.ts";
@@ -27,7 +25,7 @@ const USAGE = `Usage:
                                             since the previous round when there is one (--full: the whole change anyway);
                                             --diff-only: a round without aspects, only the diff to read and ask about;
                                             --base ${MAIN}: main, or master where there is no main
-  --full-review                            request Review, Home, and workspace Impact; does not change the Git comparison
+  --full-review                            request written Review and open Changes first; does not change the Git comparison
   mex start ... --serve [--agent <claude|codex>] [--no-open]
                                             then open the review as \`mex serve\` does, in the same command
   git diff ... | mex start "<subject>"      start a round from a diff on stdin (always reviews the whole change)
@@ -35,9 +33,6 @@ const USAGE = `Usage:
   mex source --review <dir> --round NN      print the source ID to keep before reading this round's diff.patch
   mex aspect <NN> --review <dir> --round NN --source <id> < text
                                             save an aspect for the source read (its markdown on stdin)
-  mex overview <map|impact> --review <dir> --round NN --source <id> < report.json
-                                            save an agent report for this round's diff.patch
-                                            --replace: intentionally replace published Home content
   mex serve [--review <dir>] [--host H] [--port N] [--no-open] [--foreground] [--idle-timeout <minutes>] [--agent <claude|codex>]
                                             --agent: comments are answered by a headless session of that agent and
                                             shown as they are written (model: $MEX_ANSWER_MODEL, default the agent's
@@ -78,8 +73,6 @@ async function main(argv: string[]) {
       return source(rest);
     case "aspect":
       return aspect(rest);
-    case "overview":
-      return overview(rest);
     case "serve":
       return serve(rest);
     case "wait":
@@ -185,10 +178,6 @@ function describeStart(result: StartResult, fullReview = false) {
   const source = issueSource(dir);
   console.log(`Review directory: ${dir}`);
   console.log(`Publication source: ${source}`);
-  if (fullReview) {
-    prepareHome(dir, source, round.subject);
-    console.log("Requested outputs: Review, Home, Impact");
-  }
   if (result.unchanged) {
     if (fullReview) {
       console.log(`Unchanged: using round ${round.id} and keeping its discussion.`);
@@ -294,39 +283,6 @@ async function threads(args: string[]) {
   if (!round || !existsSync(path.join(dir, round))) fail(`mex threads: no round ${values.round ?? ""} in ${dir}`);
   const file = readThreadsFile(path.join(dir, round));
   process.stdout.write(formatThreads(round, file.threads, file.note, file.submitted));
-}
-
-async function overview(args: string[]) {
-  const { values, positionals } = parseArgs({
-    args,
-    options: { ...publicationOptions, replace: { type: "boolean" } },
-    allowPositionals: true,
-  });
-  const [kind] = positionals;
-  if (positionals.length !== 1 || (kind !== "map" && kind !== "impact") || !values.source) {
-    fail("Usage: mex overview <map|impact> --review <dir> --round NN --source <id> < report.json");
-  }
-  if (values.replace && kind !== "map") fail("mex overview: --replace is only for Home maps");
-  const roundDir = publicationDir("overview", values);
-  const source = await readStdin();
-  const patch = publicationPatch(roundDir, values.source);
-  const hash = patchHash(patch);
-  const files = new Set(parseDiff(patch.toString("utf8")).map((file) => file.path));
-  const target = path.join(roundDir, `${kind}.json`);
-  if (kind === "map") {
-    const map = requireReport(checkOverview("map", source, hash, files));
-    publishMap(roundDir, values.source, source, map, hash, files, values.replace ?? false);
-  } else {
-    requireReport(checkOverview("impact", source, hash, files));
-    publishArtifact(roundDir, values.source, target, source);
-  }
-  console.log(`mex: saved ${target}`);
-}
-
-function requireReport<T>(result: Overview<T>): T {
-  if (result.status === "stale") fail("mex overview: patch hash does not match the round's diff.patch");
-  if (result.status !== "ready") fail("mex overview: invalid report shape or evidence file outside this round's diff.patch");
-  return result.content;
 }
 
 /** The target directory: `--review`, else the one `mex start` last worked on. */

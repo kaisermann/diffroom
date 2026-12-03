@@ -66,7 +66,7 @@ mex --version
 mex pr https://github.com/OWNER/REPO/pull/123/changes
 ```
 
-Add `~/.local/bin` to PATH if needed. `mex pr` works from any directory. It saves review history under `${XDG_DATA_HOME:-$HOME/.local/share}/mex/github` and starts in **Changes**. Add `--explain` to prepare a round for written explanations.
+Add `~/.local/bin` to PATH if needed. `mex pr` works from any directory. It saves review history under `${XDG_DATA_HOME:-$HOME/.local/share}/mex/github` and starts in **Changes**. Add `--explain` or `--full-review` to request written explanations in **Review**.
 
 To use `@martian-explainer <PR URL>` in OpenCode, add `.local/share/mex/current/opencode/skills` to `sources.skills.global` in `~/agentplan.jsonc` (adjust for `XDG_DATA_HOME`). The installer regenerates the configured Agentplan skills when `agentplan` is available. If another source provides `martian-explainer`, disable that source for this skill.
 

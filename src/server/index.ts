@@ -11,7 +11,6 @@ import { highlightFile } from "../core/highlight.ts";
 import { MEDIA_DIR, MEDIA_URL } from "../core/aspect.ts";
 import { THREADS_FILE } from "../core/threads.ts";
 import { VIEWED_FILE, readViewed, setViewedLines, setViewed } from "../core/viewed.ts";
-import { readOverview } from "../core/overview.ts";
 import { isFullComparison, parseAnchor, rangeStart } from "../core/anchor.ts";
 import { layoutSlots } from "../core/expand.ts";
 import type { Anchor, Draft, InRound, Review, Source, Thread, ThreadsState, ViewedState } from "../core/types.ts";
@@ -341,18 +340,16 @@ class TargetState {
     watch(dir, { recursive: true }, (_event, file) => {
       const name = file ? path.basename(file.toString()) : "";
       if (name === SERVER_INFO_FILE || name === THREADS_FILE || name.startsWith(`${THREADS_FILE}.`) || name === VIEWED_FILE) return;
-      if (name.startsWith(".publication-source") || /^\.(?:map|impact)[.-].*\.tmp$|^\.map-.*\.lock$/.test(name)) return;
-      // Reports refresh without discarding the highlighted patch or expanded source.
-      if (name !== "map.json" && name !== "impact.json") this.cached.clear();
+      if (name.startsWith(".publication-source")) return;
+      this.cached.clear();
       if (this.debounce) clearTimeout(this.debounce);
       this.debounce = setTimeout(() => this.listeners.forEach((l) => l()), 150);
     });
   }
 
   async get(round: string, full: boolean): Promise<Review> {
-    const { review, patchHash } = await this.load(round, full);
-    const overview = await readOverview(path.join(this.dir, round), patchHash, review.diff.map((file) => file.path));
-    return { ...review, overview };
+    const { review } = await this.load(round, full);
+    return review;
   }
 
   /**

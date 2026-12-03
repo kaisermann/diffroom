@@ -7,8 +7,6 @@ import { MEDIA_DIR, MEDIA_URL, aspectParts, isSkipped, parseAspect } from "./asp
 import { readSource } from "./source.ts";
 import * as git from "./git.ts";
 import { formatThreads, readThreadsFile } from "./threads.ts";
-import { readOverview } from "./overview.ts";
-import { patchHash } from "./publication.ts";
 import { carryViewed } from "./viewed.ts";
 import type { DiffFile, Review, RoundInfo, Thread, ThreadRef } from "./types.ts";
 
@@ -20,7 +18,6 @@ import type { DiffFile, Review, RoundInfo, Thread, ThreadRef } from "./types.ts"
  *   <target>/NN/review.json  {subject, createdAt, kind, since?, base?, head?, rebased?, baseMoved?}
  *   <target>/NN/diff.patch   what this round reviews
  *   <target>/NN/full.patch   incremental rounds: the whole change
- *   <target>/NN/map.json and impact.json: optional, bound to diff.patch
  *   <target>/NN/previous.md  incremental rounds: the previous round's discussion, for the agent
  *   <target>/NN/aspects.md   the prompt file used for this round (a diff-only round has none)
  *   <target>/NN/aspects/NN-slug.md
@@ -83,9 +80,7 @@ const SOURCE_READS = 8;
  * `Review`, which has only the diff's own lines.
  */
 export interface LoadedRound {
-  review: Omit<Review, "overview">;
-  /** Identity of the round diff used to validate fresh reports. */
-  patchHash: string;
+  review: Review;
   newVersions: { diff: Map<string, string[]>; fullDiff: Map<string, string[]> };
 }
 
@@ -96,12 +91,6 @@ async function eachLimited<T>(items: T[], limit: number, fn: (item: T) => Promis
     while (next < items.length) await fn(items[next++]);
   };
   await Promise.all(Array.from({ length: Math.min(limit, items.length) }, worker));
-}
-
-export async function loadReview(targetDir: string, round: string, opts: { full?: boolean } = {}): Promise<Review> {
-  const { review, patchHash } = await loadRound(targetDir, round, opts);
-  const overview = await readOverview(path.join(targetDir, round), patchHash, review.diff.map((file) => file.path));
-  return { ...review, overview };
 }
 
 export async function loadRound(targetDir: string, round: string, opts: { full?: boolean } = {}): Promise<LoadedRound> {
@@ -160,7 +149,7 @@ export async function loadRound(targetDir: string, round: string, opts: { full?:
     diff,
     fullDiff,
   };
-  return { review, patchHash: patchHash(patch), newVersions };
+  return { review, newVersions };
 }
 
 /** The reviewed project for a target directory at its standard place, `<project>/.mex/reviews/<target>`. */

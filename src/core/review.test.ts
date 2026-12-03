@@ -5,7 +5,7 @@ import { existsSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { git } from "./git.ts";
-import { currentTarget, listRounds, loadReview, loadRound, startReview } from "./review.ts";
+import { currentTarget, listRounds, loadRound, startReview } from "./review.ts";
 import { THREADS_FILE } from "./threads.ts";
 import { readViewed, setViewed, setViewedLines } from "./viewed.ts";
 
@@ -56,19 +56,18 @@ test("rounds: full, then incremental since the previous snapshot, unchanged reop
   assert.match(previous, /The summary\./);
 
   await writeFile(path.join(r2.dir, "aspects", "01-addressed.md"), "# Addressed\n\n![shot](media/a.png)\n\n---\n");
-  const review = await loadReview(path.dirname(r2.dir), "02", { full: true });
+  const { review, newVersions } = await loadRound(path.dirname(r2.dir), "02", { full: true });
   assert.match(review.aspects[0].summaryHtml, /src="\/api\/media\/02\/a\.png"/, "media are served per round");
   assert.deepEqual(review.rounds.map((r) => r.id), ["01", "02"]);
   assert.equal(review.fullDiff?.length, 1);
-  const { newVersions } = await loadRound(path.dirname(r2.dir), "02", { full: true });
   const a = ["one", "Two", "three", "four"];
   assert.deepEqual([newVersions.diff.get("a.txt"), newVersions.fullDiff.get("a.txt")], [a, a], "the new versions read for both diffs");
   await writeFile(path.join(r1.dir, "aspects", "02-two.md"), "# Two\n\n[See](#why)\n\n---\n\n## Why\n");
-  assert.match((await loadReview(path.dirname(r1.dir), "01", {})).aspects[1].summaryHtml, /href="\/aspects\/02-two\?round=01#why"/, "a past round keeps its round in #links");
+  const { review: pastRound } = await loadRound(path.dirname(r1.dir), "01");
+  assert.match(pastRound.aspects[1].summaryHtml, /href="\/aspects\/02-two\?round=01#why"/, "a past round keeps its round in #links");
   await writeFile(path.join(r1.dir, "aspects", "02-two.md"), "# Two\n");
-  const skipped = await loadReview(path.dirname(r1.dir), "01", {});
+  const { review: skipped } = await loadRound(path.dirname(r1.dir), "01");
   assert.deepEqual([skipped.aspects.map((a) => a.id), skipped.pending], [["01-one"], []], "an aspect with only its heading is written but not shown");
-  assert.match((await loadReview(path.dirname(r2.dir), "02", {})).aspects[0].summaryHtml, /src="\/api\/media\/02\/a\.png"/);
 
   const r3 = await startReview({ ...opts, full: true });
   assert.equal(r3.round.kind, "full");
@@ -98,7 +97,8 @@ test("a new round keeps marks on unchanged whole-change patches and resets edite
   await writeFile(path.join(dir, "c.txt"), "one\ntwo\n");
   await writeFile(path.join(dir, "d.txt"), "becomes executable\n");
   const first = await startReview(opts);
-  const keys = new Map((await loadReview(path.dirname(first.dir), "01")).diff.map((file) => [file.path, file.key]));
+  const { review } = await loadRound(path.dirname(first.dir), "01");
+  const keys = new Map(review.diff.map((file) => [file.path, file.key]));
   const a = keys.get("a.txt")!;
   const b = keys.get("b.txt")!;
   const c = keys.get("c.txt")!;
@@ -142,7 +142,7 @@ test("reuse and clear manage the generated aspects and media of the latest round
 test("a round's source/ snapshot gives the full files, as for the fixture review", async () => {
   const fixture = path.resolve(import.meta.dirname, "../../fixtures/sample");
   for (const round of listRounds(fixture)) {
-    const review = await loadReview(fixture, round, { full: true });
+    const { review } = await loadRound(fixture, round, { full: true });
     for (const f of [...review.diff, ...(review.fullDiff ?? [])]) {
       if (f.status === "deleted") continue;
       assert.ok(f.lineCount, `round ${round}: ${f.path} has no source`);
@@ -165,7 +165,7 @@ test("the working tree snapshot includes untracked files, but not ignored ones, 
   assert.match(patch, /^\+brand new$/m);
   assert.doesNotMatch(patch, /ignored\.txt|\.mex/);
   assert.equal(await git(dir, ["status", "--porcelain"]), status, "new.txt is still untracked");
-  const review = await loadReview(path.dirname(r1.dir), "01");
+  const { review } = await loadRound(path.dirname(r1.dir), "01");
   assert.equal(review.diff.find((f) => f.path === "new.txt")?.lineCount, 1, "the file is readable from the snapshot");
 
   await writeFile(path.join(dir, "new.txt"), "brand new\nand more\n");
@@ -230,7 +230,7 @@ test("a diff-only round has no aspects to write, and becomes a normal round when
   assert.equal(r1.round.diffOnly, true);
   assert.deepEqual(r1.aspects, []);
   assert.equal(existsSync(path.join(r1.dir, "aspects.md")), false);
-  const loaded = await loadReview(path.dirname(r1.dir), "01");
+  const { review: loaded } = await loadRound(path.dirname(r1.dir), "01");
   assert.equal(loaded.round.diffOnly, true);
   assert.deepEqual([loaded.declared, loaded.pending.length, loaded.diff.length], [0, 0, 1]);
   await writeFile(path.join(r1.dir, THREADS_FILE), JSON.stringify({ nextId: 1, threads: [] }));
@@ -315,7 +315,7 @@ test("a rebase with a conflict: the diff of the conflicted file starts from the 
   const inc = await readFile(path.join(r2.dir, "diff.patch"), "utf8");
   assert.match(inc, /^-<<<<<<< round 01\n-TWO\n-=======\n-zwei\n->>>>>>> new base\n\+ZWEI$/m, "both sides of the conflict, then its resolution");
   assert.doesNotMatch(inc, /^[-+]SEVEN$/m);
-  const review = await loadReview(path.dirname(r2.dir), "02");
+  const { review } = await loadRound(path.dirname(r2.dir), "02");
   assert.deepEqual(review.round.rebased, { conflicts: ["a.txt"] });
   assert.equal(review.diff[0].lineCount, 8, "the new version is still read from the round's head");
 });
