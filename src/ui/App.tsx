@@ -50,32 +50,61 @@ function Layout(props: { children?: JSX.Element }) {
   });
   return (
     <>
-      <Show
-        when={pullRequest()}
-        fallback={
-          // A local review has no GitHub identity: name the project and branch it came from instead.
-          <Show when={review()}>
-            {(r) => (
-              <header class="review-identity">
-                <Show when={[r().project, r().branch].filter(Boolean).join(" · ")}>
-                  {(origin) => <span class="review-origin">{origin()}</span>}
+      {/* The page's own row, like GitHub's PR header: what is under review on the left, the agent and Finish review on the right. */}
+      <div class="page-head">
+        <Show
+          when={pullRequest()}
+          fallback={
+            // A local review has no GitHub identity: name the project and branch it came from instead.
+            <Show when={review()}>
+              {(r) => (
+                <header class="review-identity">
+                  <Show when={[r().project, r().branch].filter(Boolean).join(" · ")}>
+                    {(origin) => <span class="review-origin">{origin()}</span>}
+                  </Show>
+                  <h1>{r().subject}</h1>
+                </header>
+              )}
+            </Show>
+          }
+        >
+          {(pr) => (
+            <header class="review-identity">
+              <a class="review-origin" href={pr().repositoryUrl} target="_blank" rel="noreferrer">{pr().repository}</a>
+              <h1>
+                {pr().title}{" "}
+                <a class="pull-request-number" href={pr().url} target="_blank" rel="noreferrer">#{pr().number}</a>
+              </h1>
+            </header>
+          )}
+        </Show>
+        <div class="topbar-status">
+          <Show when={review.isLatest() && !comments.state()?.finished && comments.state()}>
+            {(s) => (
+              <>
+                <Show when={s().streamingOff}>
+                  {(reason) => (
+                    <span class="streaming-off" title={`Answers come from the agent in the terminal, each in one piece. Streaming them failed several times in a row: ${reason()}`}>
+                      answers are not streamed
+                    </span>
+                  )}
                 </Show>
-                <h1>{r().subject}</h1>
-              </header>
+                <span class="agent-status" classList={{ [s().agent]: true }} title={AGENT_STATUS[s().agent].title + (s().agent !== "waiting" && s().agentConnected ? " Your comments are still answered." : "")}>
+                  {AGENT_STATUS[s().agent].label}
+                </span>
+              </>
             )}
           </Show>
-        }
-      >
-        {(pr) => (
-          <header class="review-identity">
-            <a class="review-origin" href={pr().repositoryUrl} target="_blank" rel="noreferrer">{pr().repository}</a>
-            <h1>
-              {pr().title}{" "}
-              <a class="pull-request-number" href={pr().url} target="_blank" rel="noreferrer">#{pr().number}</a>
-            </h1>
-          </header>
-        )}
-      </Show>
+          <ThemePicker />
+          {/* On a past round too: the review is finished as a whole, whatever round is being read. */}
+          <Show when={comments.state() && !comments.state()?.finished}>
+            <button class="button finish-button" onClick={openFinishDialog}>
+              {comments.state()?.pending?.length ? `Pending review (${comments.state()?.pending?.length})` : "Finish review"}
+              <ArrowRightIcon />
+            </button>
+          </Show>
+        </div>
+      </div>
       <div class="masthead" classList={{ finished: comments.state()?.finished }}>
         <header class="topbar">
           <nav class="topbar-nav">
@@ -125,32 +154,6 @@ function Layout(props: { children?: JSX.Element }) {
           <div class="topbar-center">
             <RoundPicker />
             <ThreadsMenu />
-          </div>
-          <div class="topbar-status">
-            <Show when={review.isLatest() && !comments.state()?.finished && comments.state()}>
-              {(s) => (
-                <>
-                  <Show when={s().streamingOff}>
-                    {(reason) => (
-                      <span class="streaming-off" title={`Answers come from the agent in the terminal, each in one piece. Streaming them failed several times in a row: ${reason()}`}>
-                        answers are not streamed
-                      </span>
-                    )}
-                  </Show>
-                  <span class="agent-status" classList={{ [s().agent]: true }} title={AGENT_STATUS[s().agent].title + (s().agent !== "waiting" && s().agentConnected ? " Your comments are still answered." : "")}>
-                    {AGENT_STATUS[s().agent].label}
-                  </span>
-                </>
-              )}
-            </Show>
-            <ThemePicker />
-            {/* On a past round too: the review is finished as a whole, whatever round is being read. */}
-            <Show when={comments.state() && !comments.state()?.finished}>
-              <button class="button finish-button" onClick={openFinishDialog}>
-                {comments.state()?.pending?.length ? `Pending review (${comments.state()?.pending?.length})` : "Finish review"}
-                <ArrowRightIcon />
-              </button>
-            </Show>
           </div>
         </header>
         <Show when={comments.state()?.finished}>
