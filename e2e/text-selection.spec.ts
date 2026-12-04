@@ -57,7 +57,7 @@ for (const [name, dx, dy] of [
     await expect(p).toBeVisible();
     await dragBack(page, p, dx, dy);
     await expectQuoteOf(page, p);
-    await expect(page.locator(".margin-card.active .margin-quote")).not.toContainText(await page.locator("h1").innerText());
+    await expect(page.locator(".margin-card.active .margin-quote")).not.toContainText(await page.locator(".aspect-page > h1").innerText());
   });
 }
 

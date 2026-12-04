@@ -4,6 +4,10 @@
 export interface Review {
   subject: string;
   createdAt: string;
+  /** Folder name of the reviewed project; absent when the review lives outside one. */
+  project?: string;
+  /** Branch the change was made on, when the round recorded one. */
+  branch?: string;
   /** This round; `rounds` lists every round of the target, oldest first (the last one is live). */
   round: RoundInfo;
   rounds: RoundInfo[];

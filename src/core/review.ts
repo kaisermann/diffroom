@@ -138,9 +138,12 @@ export async function loadRound(targetDir: string, round: string, opts: { full?:
     .filter((spec) => !names.includes(spec.file))
     .map((spec) => spec.question);
   const rounds = listRounds(targetDir).map((id) => roundInfo(targetDir, id));
+  const projectDir = projectDirOf(targetDir);
   const review: LoadedRound["review"] = {
     subject: meta.subject,
     createdAt: meta.createdAt,
+    project: projectDir ? path.basename(projectDir) : undefined,
+    branch: meta.branch ?? undefined,
     round: rounds.find((r) => r.id === round) ?? roundInfo(targetDir, round),
     rounds,
     aspects,

@@ -42,15 +42,33 @@ function Layout(props: { children?: JSX.Element }) {
   createEffect(() => {
     const p = progress();
     const pr = pullRequest();
-    const title = pr ? `${pr.title} #${pr.number} · ${pr.repository} · ${TITLE}` : TITLE;
+    const subject = review()?.subject;
+    let title = TITLE;
+    if (pr) title = `${pr.title} #${pr.number} · ${pr.repository} · ${TITLE}`;
+    else if (subject) title = `${subject} · ${TITLE}`;
     document.title = p ? `[${p.done}/${p.total}${p.stopped ? " stopped" : ""}] ${title}` : title;
   });
   return (
     <>
-      <Show when={pullRequest()}>
+      <Show
+        when={pullRequest()}
+        fallback={
+          // A local review has no GitHub identity: name the project and branch it came from instead.
+          <Show when={review()}>
+            {(r) => (
+              <header class="review-identity">
+                <Show when={[r().project, r().branch].filter(Boolean).join(" · ")}>
+                  {(origin) => <span class="review-origin">{origin()}</span>}
+                </Show>
+                <h1>{r().subject}</h1>
+              </header>
+            )}
+          </Show>
+        }
+      >
         {(pr) => (
-          <header class="pull-request-identity">
-            <a class="pull-request-repository" href={pr().repositoryUrl} target="_blank" rel="noreferrer">{pr().repository}</a>
+          <header class="review-identity">
+            <a class="review-origin" href={pr().repositoryUrl} target="_blank" rel="noreferrer">{pr().repository}</a>
             <h1>
               {pr().title}{" "}
               <a class="pull-request-number" href={pr().url} target="_blank" rel="noreferrer">#{pr().number}</a>

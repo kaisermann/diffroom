@@ -348,18 +348,18 @@ code {
   background: var(--mark-strong);
 }
 
-.pull-request-identity {
+.review-identity {
   padding: var(--space-6) var(--space-6) var(--space-3);
   overflow-wrap: anywhere;
 }
-.pull-request-repository,
+.review-origin,
 .pull-request-number {
   color: var(--fg-muted);
 }
-.pull-request-repository {
+.review-origin {
   font-size: 13px;
 }
-.pull-request-identity h1 {
+.review-identity h1 {
   margin: var(--space-2) 0 0;
   font-size: 24px;
   line-height: 32px;
@@ -3092,7 +3092,7 @@ body.selecting-lines * {
     row-gap: 8px;
     margin-left: auto;
   }
-  .pull-request-identity {
+  .review-identity {
     padding-inline: var(--space-3);
   }
   .round-picker {

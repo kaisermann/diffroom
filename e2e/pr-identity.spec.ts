@@ -18,7 +18,7 @@ test("the PR stays identifiable across Changes and Review, even in a narrow wind
   await expect(repository).toHaveAttribute("href", "https://github.com/example/dispatch");
   await expect(heading).toBeVisible();
   await expect(page).toHaveTitle(/#6400 · example\/dispatch · Diffroom/);
-  expect(await page.locator(".pull-request-identity").evaluate((row) => row.scrollWidth)).toBeLessThanOrEqual(390);
+  expect(await page.locator(".review-identity").evaluate((row) => row.scrollWidth)).toBeLessThanOrEqual(390);
   const tabs = page.getByRole("link", { name: /^Review/ });
   expect((await heading.boundingBox())!.y).toBeLessThan((await tabs.boundingBox())!.y);
 
@@ -29,4 +29,19 @@ test("the PR stays identifiable across Changes and Review, even in a narrow wind
   await page.goto(`${diffroom.url}code?round=01`);
   await expect(page.locator("section.diff").first()).toBeVisible();
   await expect(pr).toHaveCount(0);
+});
+
+test("a local review names what is being reviewed above the tabs", async ({ page, diffroom }) => {
+  const file = path.join(diffroom.dir, "02", "review.json");
+  const metadata = JSON.parse(await readFile(file, "utf8"));
+  await writeFile(file, JSON.stringify({ ...metadata, branch: "feature/cancel-order" }));
+
+  await page.goto(`${diffroom.url}code`);
+  const heading = page.getByRole("heading", { name: metadata.subject, exact: true });
+  await expect(heading).toBeVisible();
+  await expect(page.locator(".review-origin")).toHaveText("feature/cancel-order");
+  await expect(page.locator(".review-identity a")).toHaveCount(0);
+  await expect(page).toHaveTitle(`${metadata.subject} · Diffroom`);
+  const tabs = page.getByRole("link", { name: /^Review/ });
+  expect((await heading.boundingBox())!.y).toBeLessThan((await tabs.boundingBox())!.y);
 });
